@@ -325,6 +325,12 @@ body.pm{--bg:#fde9d4;--sky:var(--bg);background:var(--bg);--mute:#663c33;
 @media(max-height:740px){.won .xp b{font-size:76px}.party .fly{scale:.82}.pm .intro{padding:20px;gap:8px}}
 @media(prefers-reduced-motion:reduce){.cheer span,.won .xp,.party .fly,.party .fly .th{animation:none}}
 @media(max-height:740px){.pm .foot:not(.flow):has(>div>.idk:only-child){position:static;padding:4px 0 0}.pm.imm main:has(.foot .idk:only-child){padding-bottom:12px}.pm .pics .opt{height:92px}.pm .pics .th{width:64px;height:64px}.pm .pics.named .opt{height:104px}}
+/* Today：寧可往下滑也不要擠 */
+.pm:not(.imm) main:has(.route){height:auto;min-height:100vh;min-height:100dvh}.pm .tdh:has(+.week){margin:8px 0 28px}.pm .tdh h1+p{margin-top:8px}.pm .week{margin-bottom:32px}.pm .week li{gap:10px}
+.pm .route{flex:none;max-height:none;gap:16px;margin-bottom:32px}.pm .route li{flex:none;min-height:80px}.pm .route li:not(:last-child)::after{top:calc(50% + 18px);height:calc(100% - 20px)}.pm .route button{min-height:80px;padding:14px 24px 14px 28px;border-radius:40px}.route .tx small{display:block;margin-top:4px}
+.pm:not(.imm) main:has(.route){padding-bottom:calc(136px + env(safe-area-inset-bottom,0px))}
+/* 長句子要縮小或換行，不能超出螢幕 */
+.pm .intro>*{max-width:100%}.pm .intro .fit{width:100%}.pm .intro .mean{overflow-wrap:anywhere}
 </style>
 </head>
 <body>
