@@ -98,7 +98,7 @@ function restore(txt) {
   if (o.meta?.days) mergeDoc('meta', { ...blank().meta, ...o.meta });
   rebuild(); save(); return n;
 }
-async function openFile(f) { const n = f ? restore(await f.text()) : 0; if (!f) return; toast(n < 0 ? 'This isn’t a Word Books file' : `Added ${pl(n, 'book')}`); if (n >= 0) go('books'); }
+async function openFile(f) { const n = f ? restore(await f.text()) : 0; if (!f) return; toast(n < 0 ? 'This isn’t an italiano! file' : `Added ${pl(n, 'book')}`); if (n >= 0) go('books'); }
 const fileBtn = (cls, label) => `<label class="btn ${cls}" tabindex="0">${label}<input type="file" data-open accept=".json,application/json" hidden></label>`;
 document.addEventListener('change', e => { if (e.target.matches?.('[data-open]')) openFile(e.target.files[0]); });
 async function connect() {
