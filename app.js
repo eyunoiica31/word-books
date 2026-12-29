@@ -202,9 +202,16 @@ function gapOf(w) { /* 回傳 [前, 填空, 後]；沒標 [ ] 就自己找單字
 const plainEx = w => (w.x || '').replace(/[[\]]/g, '');
 const exHTML = w => { if (!w.x) return ''; const g = gapOf(w); return `<p class="ex">${g ? `${esc(g[0])}<mark>${esc(g[1])}</mark>${esc(g[2])}` : esc(plainEx(w))}${w.xm ? `<small>${esc(w.xm)}</small>` : ''}</p>`; };
 const spk = (b, cls = 'ic') => canSay(b) ? `<button class="${cls} spk" data-a="say" aria-label="Play">${IC.spk}</button>` : '';
-const wordHTML = (w, under = true) => `<div class="card word"><div class="h"><span class="m">${esc([w.p, w.r].filter(Boolean).join('　'))}</span>${spk(w.b)}</div><p class="t fit">${esc(form(w))}</p></div>${under ? `<div class="under"><p class="big3">${esc(w.m)}</p>${exHTML(w)}${w.n ? `<p class="s m" style="margin-top:16px">${esc(w.n)}</p>` : ''}</div>` : ''}`;
+const wordHTML = (w, under = true) => `<div class="card word"><div class="h"><span class="m">${esc([w.p, w.r].filter(Boolean).join('　'))}</span>${spk(w.b)}</div><p class="t fit">${esc(form(w))}</p></div>${under ? `<div class="under">${thing(w, 'big')}<p class="big3">${esc(w.m)}</p>${exHTML(w)}${w.n ? `<p class="s m" style="margin-top:16px">${esc(w.n)}</p>` : ''}</div>` : ''}`;
 const fit = () => $$('.fit').forEach(e => { e.style.fontSize = ''; e.classList.remove('wrap'); let f = parseFloat(getComputedStyle(e).fontSize); if (!e.clientWidth) return; f = Math.min(f, f * e.clientWidth / e.scrollWidth); if (f < 28) { e.classList.add('wrap'); f = 32; e.style.fontSize = f + 'px'; while (e.scrollWidth > e.clientWidth && f > 16) e.style.fontSize = --f + 'px'; } else e.style.fontSize = Math.floor(f) + 'px'; });
 addEventListener('resize', fit); document.fonts?.ready.then(fit);
+
+/* ===== 立體物：THINGS 是「物件: 中文意思」，用意思找，所以哪一種語言都對得上 ===== */
+const TH = {}; if (PLAY && window.THINGS) for (const k in THINGS) THINGS[k].split(' ').forEach(m => TH[m] ??= k);
+const thingOf = w => { if (w._th === undefined) { w._th = ''; for (const m of [w.m, w.m.replace(/（[^）]*）|\([^)]*\)/g, '')].flatMap(x => x.split(/[／/、，,;；]/))) if (TH[m.trim()] && !(m.trim() === '花' && /^v/.test(w.p || ''))) { w._th = TH[m.trim()]; break; } } return w._th; };
+const img = (n, cls = '') => `<img class="th ${cls}" src="things/${n}.webp" alt="" draggable="false" onerror="this.remove()">`;
+const thing = (w, cls) => thingOf(w) ? img(thingOf(w), cls) : '';
+const SHAPES = ['pearl', 'ring', 'tangle', 'berry', 'spot', 'pins', 'gem', 'burr', 'pill'], shapeOf = n => 'x-' + SHAPES[n % SHAPES.length];
 
 /* ===== 問 Claude ===== */
 let AI = null, AIimg = null;
@@ -242,18 +249,19 @@ function decoys(cs, w) { const V = 'aeiou', out = []; const arts = L(w.b).arts; 
 const EX = {
   intro(w, el, done) { el.innerHTML = `<p class="q">New word</p>${wordHTML(w)}${askHTML()}`; foot('<button class="btn p" id="nx">Got it</button>'); $('#nx').onclick = () => done(null); setTimeout(() => sayW(w), 250); },
   mean(w, el, done) { const o = shuffle([w, ...others(w, 3, x => x.m)]); el.innerHTML = `<p class="q">What does it mean?</p>${wordHTML(w, false)}`; setTimeout(() => sayW(w), 250); choose(el, o.map(x => x.m), o, o.indexOf(w), '', done); },
-  pick(w, el, done) { const o = shuffle([w, ...others(w, 3, form)]); el.innerHTML = `<p class="q">Pick the right word</p><div class="card"><p class="big3">${esc(w.m)}</p></div>`; choose(el, o.map(form), o, o.indexOf(w), 'w', done); },
+  pick(w, el, done) { const o = shuffle([w, ...others(w, 3, form)]); el.innerHTML = `<p class="q">Pick the right word</p><div class="card">${thing(w, 'big')}<p class="big3">${esc(w.m)}</p></div>`; choose(el, o.map(form), o, o.indexOf(w), 'w', done); },
+  pic(w, el, done) { const o = shuffle([w, ...picks(w)]); el.innerHTML = `<p class="q">Which one is it?</p>${wordHTML(w, false)}`; setTimeout(() => sayW(w), 250); choose(el, o.map(x => x.m), o, o.indexOf(w), 'pc', done); $$('.opt', el).forEach((b, i) => { b.setAttribute('aria-label', o[i].m); b.innerHTML = img(thingOf(o[i])); }); $('.opts', el).classList.add('two', 'pics'); },
   hear(w, el, done) { const o = shuffle([w, ...others(w, 3, x => x.m)]); el.innerHTML = `<p class="q">What did you hear?</p>${bigPlay(w)}`; setTimeout(() => sayW(w), 300); choose(el, o.map(x => x.m), o, o.indexOf(w), '', done); },
   gap(w, el, done) { const g = gapOf(w), cap = s => /^\s*$/.test(g[0]) ? s[0].toUpperCase() + s.slice(1) : s, o = shuffle([w, ...others(w, 3, form)]); el.innerHTML = `<p class="q">Fill the gap</p><div class="card"><p class="big3">${esc(g[0])}<span class="blank" id="bl">&nbsp;</span>${esc(g[2])}</p>${w.xm ? `<p class="m" style="margin-top:8px">${esc(w.xm)}</p>` : ''}</div>`; choose(el, o.map(x => cap(x === w ? g[1] : form(x))), o, o.indexOf(w), 'w', (ok, e) => { const b = $('#bl'); b.textContent = g[1]; b.classList.add('f'); done(ok, { ...e, said: plainEx(w) }); }); },
   tiles(w, el, done) {
     const cs = chunks(form(w)), T = shuffle([...cs, ...decoys(cs, w)]), pk = []; let over = false;
-    el.innerHTML = `<p class="q">Build the word</p><div class="card"><p class="big3">${esc(w.m)}</p></div><div class="slot" id="sl"></div><div class="pool" id="po">${T.map((t, i) => `<button class="tile" data-i="${i}">${esc(t)}</button>`).join('')}</div>`;
+    el.innerHTML = `<p class="q">Build the word</p><div class="card">${thing(w, 'big')}<p class="big3">${esc(w.m)}</p></div><div class="slot" id="sl"></div><div class="pool" id="po">${T.map((t, i) => `<button class="tile" data-i="${i}">${esc(t)}</button>`).join('')}</div>`;
     foot('<button class="btn" id="idk">Don’t know</button><button class="btn p" id="ck" disabled>Check</button>');
     const draw = () => { $('#sl').innerHTML = pk.map((i, n) => `<button class="tile" data-n="${n}">${esc(T[i])}</button>`).join(''); $$('#po .tile').forEach((b, i) => { b.classList.toggle('used', pk.includes(i)); b.disabled = pk.includes(i); }); $('#ck').disabled = !pk.length; $$('#sl .tile').forEach(b => b.onclick = () => { if (!over) { pk.splice(+b.dataset.n, 1); draw(); } }); };
     $$('#po .tile').forEach((b, i) => b.onclick = () => { if (!over) { pk.push(i); draw(); } });
     const end = v => { if (over) return; over = true; const r = check(w, v, true); if (r.ops) delete r.ops; $('#sl').classList.add(r.ok ? 'ok' : 'no'); done(r.ok, { r }); }; $('#ck').onclick = () => end(pk.map(i => T[i]).join('')); $('#idk').onclick = () => end('');
   },
-  type(w, el, done) { const g = gapOf(w), same = g && norm(g[1]) === norm(form(w)); el.innerHTML = `<p class="q">How do you spell it?</p><div class="card"><p class="big3">${esc(w.m)}</p>${same ? `<p class="ex">${esc(g[0])}<span class="blank">&nbsp;</span>${esc(g[2])}${w.xm ? `<small>${esc(w.xm)}</small>` : ''}</p>` : ''}</div>`; typing(w, el, done); },
+  type(w, el, done) { const g = gapOf(w), same = g && norm(g[1]) === norm(form(w)); el.innerHTML = `<p class="q">How do you spell it?</p><div class="card">${thing(w, 'big')}<p class="big3">${esc(w.m)}</p>${same ? `<p class="ex">${esc(g[0])}<span class="blank">&nbsp;</span>${esc(g[2])}${w.xm ? `<small>${esc(w.xm)}</small>` : ''}</p>` : ''}</div>`; typing(w, el, done); },
   dict(w, el, done) { el.innerHTML = `<p class="q">Dictation</p>${bigPlay(w)}`; setTimeout(() => sayW(w), 300); typing(w, el, done); },
   match(w, el, done, grp) {
     const A = shuffle(grp), B = shuffle(grp), miss = new Set(); let sel = null, left = grp.length; foot('');
@@ -267,16 +275,17 @@ const EX = {
   },
   /* 闖關玩法：一次先看幾個新字，點了會唸 */
   look(w, el, done, grp) {
-    el.innerHTML = `<p class="q">${pl(grp.length, 'new word')}</p><div class="look n${grp.length}">${grp.map((x, i) => `<button class="lk" data-a="sayw" data-w="${esc(x.key)}" style="animation-delay:${i * 60}ms"><b>${esc(form(x))}</b><span>${esc(x.m)}</span>${canHear(x.b) ? IC.spk : ''}</button>`).join('')}</div>`;
+    el.innerHTML = `<p class="q">${pl(grp.length, 'new word')}</p><div class="look n${grp.length}">${grp.map((x, i) => `<button class="lk" data-a="sayw" data-w="${esc(x.key)}" style="animation-delay:${i * 60}ms">${thing(x) || '<i></i>'}<b>${esc(form(x))}</b><span>${esc(x.m)}</span>${canHear(x.b) ? IC.spk : ''}</button>`).join('')}</div>`;
     foot('<button class="btn p" id="nx">Got it</button>'); $('#nx').onclick = () => done(null);
   },
   redo(w, el, done) { el.innerHTML = `<div class="end"><p class="n num">${SES.missed.size}</p><h3>${SES.missed.size === 1 ? 'word' : 'words'} to practise again</h3></div>`; foot('<button class="btn p" id="nx">Start</button>'); $('#nx').onclick = () => done(null); }
 };
 /* 這題現在能不能出；不能就換一種 */
-function usable(t, w) { if (t === 'hear' && !canHear(w.b)) t = 'mean'; if (t === 'dict' && !canHear(w.b)) t = 'type'; if (t === 'gap' && (!gapOf(w) || others(w, 1, form).length < 1)) t = 'tiles'; if (t === 'tiles' && chunks(form(w)).length < 2) t = 'type'; if ((t === 'mean' || t === 'hear') && !others(w, 1, x => x.m).length) t = 'type'; if (t === 'pick' && !others(w, 1, form).length) t = 'type'; return t; }
+const picks = w => { const has = new Set([thingOf(w)]), out = []; for (const x of [...shuffle(WORDS.filter(x => x.b === w.b)), ...shuffle(WORDS.filter(x => x.b !== w.b))]) { const t = thingOf(x); if (t && !has.has(t) && x.m !== w.m) { has.add(t); out.push(x); if (out.length > 2) break; } } return out; };
+function usable(t, w) { if (t === 'pic' && (!thingOf(w) || picks(w).length < 3)) t = 'mean'; if (t === 'hear' && !canHear(w.b)) t = 'mean'; if (t === 'dict' && !canHear(w.b)) t = 'type'; if (t === 'gap' && (!gapOf(w) || others(w, 1, form).length < 1)) t = 'tiles'; if (t === 'tiles' && chunks(form(w)).length < 2) t = 'type'; if ((t === 'mean' || t === 'hear') && !others(w, 1, x => x.m).length) t = 'type'; if (t === 'pick' && !others(w, 1, form).length) t = 'type'; return t; }
 
 /* ===== 練習流程 ===== */
-const ALT = { type: ['tiles', 'gap'], dict: ['type', 'tiles'], tiles: ['type'], gap: ['tiles', 'type'], mean: ['pick'], hear: ['pick'], pick: ['mean'] };
+const ALT = { pic: ['mean'], type: ['tiles', 'gap'], dict: ['type', 'tiles'], tiles: ['type'], gap: ['tiles', 'type'], mean: ['pick'], hear: ['pick'], pick: ['mean'] };
 const spread = a => { const out = [], rest = shuffle(a); while (rest.length) { const p = out[out.length - 1]; let i = rest.findIndex(x => !p || (x.w !== p.w && x.t !== p.t)); if (i < 0) i = rest.findIndex(x => x.w !== p.w); out.push(...rest.splice(Math.max(0, i), 1)); } return out; };
 const drill = (ws, o = {}) => ws.flatMap((w, i) => [{ t: 'intro', w, ...o }]).concat(spread(ws.flatMap((w, i) => [{ t: i % 2 ? 'tiles' : 'gap', w, ...o }, { t: 'dict', w, ...o }])));
 function buildLearn(ws, quick) {
@@ -316,7 +325,7 @@ function after(it, ok, o) {
     save(); next();
   };
   if (PLAY) react(ok); foot(''); const f = $('#fb'); f.className = 'fb ' + (ok ? 'ok' : 'no'); f.setAttribute('role', 'status');
-  f.innerHTML = `<div><b class="hd"><i>${ok ? IC.ok : IC.x}</i>${ok ? (o.r?.soft ? 'Right, but check the accent' : PLAY && s.combo > 1 ? `${s.combo + 1} in a row` : ['Correct', 'Nice', 'Well done'][Math.random() * 3 | 0]) : 'Correct answer'}</b><p class="a"><b>${esc(form(w))}</b>　${esc(w.m)}</p>${o.chose ? `<p style="margin-top:8px">You picked　${esc(form(o.chose))}　${esc(o.chose.m)}</p>` : ''}${!ok && o.r?.ops ? diffHTML(o.r.ops) : ''}${!ok ? (o.r?.cats || []).map(c => `<span class="pill">${CATS[c]}</span>`).join('') : ''}${!ok && it.t !== 'gap' ? exHTML(w) : ''}${!ok ? askHTML() : ''}<div class="row">${!ok && o.typed ? '<button class="btn" id="fine">I was right</button>' : ''}<button class="btn p" id="nx">Continue</button></div></div>`;
+  f.innerHTML = `<div>${thing(w, 'pop')}<b class="hd"><i>${ok ? IC.ok : IC.x}</i>${ok ? (o.r?.soft ? 'Right, but check the accent' : PLAY && s.combo > 1 ? `${s.combo + 1} in a row` : ['Correct', 'Nice', 'Well done'][Math.random() * 3 | 0]) : 'Correct answer'}</b><p class="a"><b>${esc(form(w))}</b>　${esc(w.m)}</p>${o.chose ? `<p style="margin-top:8px">You picked　${esc(form(o.chose))}　${esc(o.chose.m)}</p>` : ''}${!ok && o.r?.ops ? diffHTML(o.r.ops) : ''}${!ok ? (o.r?.cats || []).map(c => `<span class="pill">${CATS[c]}</span>`).join('') : ''}${!ok && it.t !== 'gap' ? exHTML(w) : ''}${!ok ? askHTML() : ''}<div class="row">${!ok && o.typed ? '<button class="btn" id="fine">I was right</button>' : ''}<button class="btn p" id="nx">Continue</button></div></div>`;
   $('#nx').onclick = () => settle(ok); if ($('#fine')) $('#fine').onclick = () => settle(true); setTimeout(() => $('#nx')?.focus({ preventScroll: true }), 60);
 }
 const closeFb = () => { const f = $('#fb'); f.className = ''; f.innerHTML = ''; };
@@ -373,7 +382,7 @@ function path() {
   const open = A.findIndex(x => !cpDone(b, x)), at = open < 0 ? A.length - 1 : open; if (!PS || PS.b !== b.id) PS = { b: b.id, i: at }; PS.i = Math.min(PS.i, A.length - 1);
   const sec = A[PS.i], done = sec.map(l => l.every(seen)), nowI = PS.i === at ? (done.includes(false) ? done.indexOf(false) : cpDone(b, sec) ? -1 : 5) : -1;
   const due = dueList().length, peekW = l => { let t = ''; for (const w of l) { const n = t ? `${t}, ${form(w)}` : form(w); if (t && n.length > 25) break; t = n; } return esc(t); };
-  const node = (i, title, sub, icon, cls, a) => `<button class="node c${i}${cls}${i === nowI ? ' now' : ''}${POP === i ? ' pop' : ''}" data-a="${a}" data-i="${i}"><span class="tx"><b>${title}</b><small>${sub}</small></span><span class="end-i">${icon}</span></button>`;
+  const node = (i, title, sub, icon, cls, a) => `<button class="node c${i}${cls}${i === nowI ? ' now' : ''}${POP === i ? ' pop' : ''}" data-a="${a}" data-i="${i}">${img(i > 4 ? 'x-star' : shapeOf(PS.i * SEC + i), 'sh')}<span class="tx"><b>${title}</b><small>${sub}</small></span><span class="end-i">${icon}</span></button>`;
   show(`<header class="top"><button class="nm" data-a="go" data-v="books"><span>${esc(b.name)}</span>${IC.go}</button><p class="st num">${FLAME}<b>${streak()}</b><b>${logOf().xp || 0} XP</b></p></header>
 <div class="sec"><h1>Section ${PS.i + 1}</h1><button class="ic" data-a="sec" data-d="-1" aria-label="Previous section"${PS.i ? '' : ' disabled'}>${IC.back}</button><button class="ic" data-a="sec" data-d="1" aria-label="Next section"${PS.i < A.length - 1 ? '' : ' disabled'}>${IC.go}</button></div>
 <div class="path">${sec.map((l, i) => node(i, `Lesson ${PS.i * SEC + i + 1}`, peekW(l), done[i] ? IC.ok : i === nowI ? PLAYI : '', done[i] ? ' done' : '', 'lesson')).join('')}${node(5, 'Checkpoint', '15 questions, 3 hearts', cpDone(b, sec) ? IC.ok : CROWN, ' boss' + (cpDone(b, sec) ? ' done' : ''), 'boss')}</div>
@@ -386,7 +395,7 @@ function lesson(i) {
 /* 每 5 個字：看一眼、認字、配對、拼寫 */
 function playLearn(b, ws, i) {
   const q = [], R = ['mean', 'hear', 'pick']; let r = 0, d = 0;
-  for (let k = 0; k < ws.length; k += 5) { const g = ws.slice(k, k + 5); q.push({ t: 'look', w: null, grp: g }, ...shuffle(g).map(w => ({ t: R[r++ % 3], w }))); if (g.length > 2) q.push({ t: 'match', w: null, grp: g.slice(0, 4) }); q.push(...shuffle(g).map(w => ({ t: ['tiles', 'dict', 'type'][d++ % 3], w }))); }
+  for (let k = 0; k < ws.length; k += 5) { const g = ws.slice(k, k + 5); q.push({ t: 'look', w: null, grp: g }, ...shuffle(g).map(w => { const t = R[r++ % 3]; return { t: t === 'mean' && thingOf(w) ? 'pic' : t, w }; })); if (g.length > 2) q.push({ t: 'match', w: null, grp: g.slice(0, 4) }); q.push(...shuffle(g).map(w => ({ t: ['tiles', 'dict', 'type'][d++ % 3], w }))); }
   start('learn', q, s => { log('learn'); save(); POP = i; win(s, 'Lesson complete'); });
 }
 /* 關卡考：整個 section 抽 15 題，錯 3 題就重來 */
@@ -418,10 +427,12 @@ function fanfare() { if (!SET().sfx) return; [0, 4, 7, 12].forEach((k, i) => set
 function tone(f, len) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(.14, t); g.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + len); } catch (e) {} }
 function win(s, title, big) {
   closeFb(); foot(''); const acc = s.n ? Math.round(s.right / s.n * 100) : 100, sec = Math.max(1, Math.round((Date.now() - (s.t0 || Date.now())) / 1000)), xp = s.xp || 0;
-  main.innerHTML = `<div class="end won"><h1>${title}</h1><div class="gem node ${big ? 'c5' : 'c' + (POP >= 0 ? POP : 3)}"><p><b class="num" id="xp">0</b> XP</p>${big ? CROWN : ''}</div><p class="facts"><span><b class="num">${acc}%</b> right</span><span><b class="num">${s.best || 0}</b> in a row</span><span>${FLAME}<b class="num">${streak()}</b> ${streak() === 1 ? 'day' : 'days'}</span></p></div>`;
+  main.innerHTML = `<div class="end won"><h1>${title}</h1><div class="pile" aria-hidden="true">${pile(s, big).map((n, i) => img(n, 'p' + i)).join('')}</div><div class="gem node ${big ? 'c5' : 'c' + (POP >= 0 ? POP : 3)}"><p><b class="num" id="xp">0</b> XP</p>${big ? CROWN : ''}</div><p class="facts"><span><b class="num">${acc}%</b> right</span><span><b class="num">${s.best || 0}</b> in a row</span><span>${FLAME}<b class="num">${streak()}</b> ${streak() === 1 ? 'day' : 'days'}</span></p></div>`;
   foot('<button class="btn p" data-a="go" data-v="home" id="nx">Continue</button>'); fanfare(); burst(innerWidth / 2, innerHeight * .28, big ? 60 : 36, big ? 2 : 1.500);
   const el = $('#xp'), t0 = performance.now(), tick = t => { const k = Math.min(1, (t - t0) / 700); el.textContent = Math.round(xp * (1 - (1 - k) ** 3)); if (k < 1 && el.isConnected) requestAnimationFrame(tick); }; requestAnimationFrame(tick);
 }
+/* 過關畫面旁邊散落的東西：先放這一關學到的物件，不夠再補造型 */
+const pile = (s, big) => [...new Set([big ? 'x-star' : shapeOf(Math.max(0, POP) + (PS ? PS.i * SEC : 0)), ...shuffle(s.q.map(x => x.w && thingOf(x.w)).filter(Boolean)), 'x-gem', 'x-pins', 'x-berry', 'x-ring', 'x-spot', 'x-pill'])].slice(0, 6);
 function lose(s) { sfx(false); main.innerHTML = `<div class="end won"><div class="hs lost">${`<i>${HEART}</i>`.repeat(3)}</div><h1>Out of hearts</h1><p class="m" style="margin-top:8px">${s.right} of ${s.q.length} right</p></div>`; foot('<button class="btn" data-a="go" data-v="home">Home</button><button class="btn p" data-a="boss">Try again</button>'); }
 
 /* ===== 頁面 ===== */
