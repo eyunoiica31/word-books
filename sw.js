@@ -1,6 +1,6 @@
 /* 有網路就拿新的，沒網路就用上次存的，所以離線也能背 */
 const C = 'word-books';
-self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(['./', 'app.js', 'data.js', 'things/things.js', 'manifest.webmanifest', 'icon-192.png'])).then(() => self.skipWaiting())));
+self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(['./', 'app.js', 'data.js', 'stories.js', 'things/things.js', 'manifest.webmanifest', 'icon-192.png'])).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
