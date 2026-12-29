@@ -4,4 +4,4 @@ A spaced-repetition word trainer that works offline. It comes without any word l
 
 Everything you learn stays on your device. Use Settings, then Save a backup, to move it to another one.
 
-The object pictures in `things/` were generated with Canva AI. The abstract shapes (`x-*`) were modelled and rendered for this app.
+Some object pictures in `things/` were generated with Canva AI. The others are edited photos from Open Images (CC BY 2.0) and Amazon Berkeley Objects (CC BY 4.0); every photographer is listed in `things/credits.html`. The abstract shapes (`x-*`) were modelled and rendered for this app.
