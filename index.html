@@ -374,6 +374,9 @@ body:not(.pm){--chic:#fff;--chic-s:0 2px 8px -2px rgb(52 25 18/.35);--dent:inset
 .cal-h{display:flex;align-items:center;justify-content:space-between}.cal-h [data-m="-1"] svg{transform:rotate(180deg)}.cal-g{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:12px;text-align:center}.cal-g small{color:var(--mute);font-weight:600;padding:4px 0}.cal-g button{aspect-ratio:1;max-height:48px;justify-self:center;width:min(100%,48px);border-radius:50%;text-align:center;font-weight:500}.cal-g .now{box-shadow:inset 0 0 0 2px #e3bfa4}.cal-g [aria-pressed=true]{background:var(--blue);color:#fff;font-weight:600;box-shadow:none}
 input[type=search]{appearance:none;-webkit-appearance:none}input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
 @media(prefers-reduced-motion:reduce){.dlg.sheet{animation:none}}
+.tip{cursor:pointer;text-decoration:underline dotted;text-decoration-thickness:2px;text-decoration-color:rgb(204 74 33/.5);text-underline-offset:.24em}.tip.on{color:#c2350c}.card:has(>.tipb){overflow:visible}
+.tipb{display:block;width:fit-content;max-width:100%;margin:0 auto 12px;padding:8px 18px;border-radius:18px;background:var(--ink);color:#fff;font-size:18px;font-weight:600;line-height:1.4;position:relative;animation:pop .2s}.tipb::after{content:"";position:absolute;left:50%;top:-6px;width:14px;height:14px;margin-left:-7px;rotate:45deg;border-radius:3px;background:inherit}
+.eart{text-align:center;font-size:var(--f3);font-weight:600;margin:12px 0 4px}
 </style>
 </head>
 <body>

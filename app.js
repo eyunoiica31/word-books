@@ -135,7 +135,7 @@ function fsrs(c, g, days) { /* g：1 忘了 2 勉強 3 記得 4 很熟 */
   return { s: cl(s, .001, 36500), d };
 }
 /* 一天從凌晨 4 點開始算 */
-const dayStart = (t = Date.now()) => { const d = new Date(t - 4 * 36e5); d.setHours(4, 0, 0, 0); return +d; };
+const dayStart = (t = Date.now()) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return +d; };
 const dayAt = n => { const d = new Date(dayStart()); d.setDate(d.getDate() + n); return +d; };
 const dkey = (o = 0) => { const d = new Date(dayAt(-o)); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const logOf = (o = 0) => S.meta.log[dkey(o)] || {};
@@ -245,15 +245,24 @@ async function ask(w) {
 let SES = null;
 function others(w, n, f) { const has = new Set([norm(f(w))]), out = [], same = WORDS.filter(x => x.b.lang === w.b.lang); for (const pool of [same.filter(x => x.b === w.b && x.p === w.p), same.filter(x => x.b === w.b), same]) for (const x of shuffle(pool)) { if (out.length >= n) return out; const v = norm(f(x)); if (!v || has.has(v) || (w.b.lang !== 'none' && norm(x.m) === norm(w.m))) continue; has.add(v); out.push(x); } return out; }
 function choose(el, opts, ws, right, cls, done) {
-  const box = document.createElement('div'); box.className = 'opts'; box.innerHTML = opts.map(o => `<button class="opt ${cls}">${esc(o)}</button>`).join(''); el.append(box);
+  if (SES?.cur?.w) tips(SES.cur.w, el); const box = document.createElement('div'); box.className = 'opts'; box.innerHTML = opts.map(o => `<button class="opt ${cls}">${esc(o)}</button>`).join(''); el.append(box);
   const bs = $$('.opt', box), end = i => { if (box.dataset.d) return; box.dataset.d = 1; bs.forEach((b, j) => { b.disabled = true; b.classList.add(j === right ? 'ok' : j === i ? 'no' : 'dim'); }); done(i === right, i >= 0 && i !== right ? { chose: ws[i] } : {}); };
   bs.forEach((b, i) => b.onclick = () => end(i)); foot(`<button class="btn idk" id="idk">Don’t know</button>`); $('#idk').onclick = () => end(-1);
 }
+/* 提示：答不出來就點題目的字。義大利文題給中文意思加發音，中文題給發音，填空題唸整句；用過提示就不算完全記得 */
+function tips(w, el) {
+  const t = $('.card .t', el), c = $('.card .big3', el); if ($('.mean', el)) return; const e = t || c; if (!e || !t && !canSay(w.b)) return;
+  e.classList.add('tip'); e.tabIndex = 0; e.setAttribute('role', 'button'); e.setAttribute('aria-label', `${e.textContent.trim()}, hint`);
+  const go = () => { if ($('#fb').className) return; if (SES?.cur) SES.cur.hint = true; if ($('.blank', e) && !$('.hole', el)) say(plainEx(w), w.b); else sayW(w); if (!t) { e.classList.add('on'); setTimeout(() => e.classList.remove('on'), 900); return; } const o = $('.tipb', e.parentNode); if (o) return o.remove(); const b = document.createElement('span'); b.className = 'tipb'; b.setAttribute('role', 'status'); b.textContent = w.m; e.before(b); };
+  e.onclick = go; e.onkeydown = v => { if (v.target === e && (v.key === 'Enter' || v.key === ' ')) { v.preventDefault(); v.stopPropagation(); go(); } };
+}
+/* 聽力題沒有字可以點：給一個 Hint，聽音選意思的給拼法，聽音拼字的給意思 */
+function earTip(w, el, text) { const b = document.createElement('button'); b.className = 'link'; b.textContent = 'Hint'; $('.play + .c', el).prepend(b); b.onclick = () => { if ($('#fb').className) return; if (SES?.cur) SES.cur.hint = true; const x = document.createElement('p'); x.className = 'eart in'; x.textContent = text; $('.play', el).after(x); b.remove(); sayW(w); }; }
 const foot = h => { $('.foot')?.remove(); if (h) { const f = document.createElement('div'); f.className = 'foot'; f.innerHTML = `<div>${h}</div>`; main.append(f); } };
 const bigPlay = w => `<button class="play spk" data-a="say" aria-label="Play">${IC.spk}</button><p class="c"><button class="link" data-a="slow">Slower</button><button class="link" data-a="mute">Can’t listen now</button></p>`;
 function typing(w, el, done) {
-  const ks = L(w.b).keys;
-  el.insertAdjacentHTML('beforeend', `<form data-f="type"><input class="inp" id="ty" lang="${esc(w.b.lang)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Type the word" aria-label="Answer" enterkeyhint="done">${ks ? `<div class="keys">${[...ks].map(k => `<button type="button" data-k="${k}">${k}</button>`).join('')}</div>` : ''}<p class="c"><button type="button" class="link" id="hb">Hint</button></p></form>`);
+  const ks = L(w.b).keys; tips(w, el);
+  el.insertAdjacentHTML('beforeend', `<form data-f="type"><input class="inp" id="ty" lang="${esc(w.b.lang)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Type the word" aria-label="Answer" enterkeyhint="done">${ks ? `<div class="keys">${[...ks].map(k => `<button type="button" data-k="${k}">${k}</button>`).join('')}</div>` : ''}<p class="c"><button type="button" class="link" id="hb">Show letters</button></p></form>`);
   const t = $('#ty'); let hint = 0; t.focus({ preventScroll: true });
   $$('[data-k]', el).forEach(b => b.onclick = () => { t.setRangeText(b.dataset.k, t.selectionStart, t.selectionEnd, 'end'); t.focus(); });
   const end = v => { if (t.disabled) return; const r = check(w, v); t.disabled = true; t.classList.add(r.ok ? 'ok' : 'no'); done(r.ok, { r, hint, typed: !!v.trim() }); };
@@ -268,18 +277,18 @@ const EX = {
   mean(w, el, done) { const o = shuffle([w, ...others(w, 3, x => x.m)]); el.innerHTML = `<p class="q">What does it mean?</p>${wordHTML(w, false)}`; setTimeout(() => sayW(w), 250); choose(el, o.map(x => x.m), o, o.indexOf(w), '', done); },
   pick(w, el, done) { const o = shuffle([w, ...others(w, 3, form)]); el.innerHTML = `<p class="q">Pick the right word</p><div class="card">${thing(w, 'big')}<p class="big3">${esc(w.m)}</p></div>`; choose(el, o.map(form), o, o.indexOf(w), 'w', done); },
   pic(w, el, done) { const o = shuffle([w, ...picks(w)]); el.innerHTML = `<p class="q">Which one is it?</p>${wordHTML(w, false)}`; setTimeout(() => sayW(w), 250); choose(el, o.map(x => x.m), o, o.indexOf(w), 'pc', done); $$('.opt', el).forEach((b, i) => { b.setAttribute('aria-label', o[i].m); b.innerHTML = img(thingOf(o[i])); }); $('.opts', el).classList.add('two', 'pics'); },
-  hear(w, el, done) { const o = shuffle([w, ...others(w, 3, x => x.m)]); el.innerHTML = `<p class="q">What did you hear?</p>${bigPlay(w)}`; setTimeout(() => sayW(w), 300); choose(el, o.map(x => x.m), o, o.indexOf(w), '', done); },
+  hear(w, el, done) { const o = shuffle([w, ...others(w, 3, x => x.m)]); el.innerHTML = `<p class="q">What did you hear?</p>${bigPlay(w)}`; earTip(w, el, form(w)); setTimeout(() => sayW(w), 300); choose(el, o.map(x => x.m), o, o.indexOf(w), '', done); },
   gap(w, el, done) { const g = gapOf(w), cap = s => /^\s*$/.test(g[0]) ? s[0].toUpperCase() + s.slice(1) : s, o = shuffle([w, ...others(w, 3, form)]); el.innerHTML = `<p class="q">Fill the gap</p><div class="card"><p class="big3">${esc(g[0])}<span class="blank" id="bl">&nbsp;</span>${esc(g[2])}</p>${w.xm ? `<p class="m" style="margin-top:8px">${esc(w.xm)}</p>` : ''}</div>`; choose(el, o.map(x => cap(x === w ? g[1] : form(x))), o, o.indexOf(w), 'w', (ok, e) => { const b = $('#bl'); b.textContent = g[1]; b.classList.add('f'); done(ok, { ...e, said: plainEx(w) }); }); },
   tiles(w, el, done) {
     const long = PLAY && form(w).split(/\s+/).length > 2, cs = long ? form(w).split(/\s+/) : chunks(form(w)), T = shuffle([...cs, ...(long ? extra(cs, w) : decoys(cs, w))]), pk = []; let over = false; SES.cur.ans = cs;
     el.innerHTML = `<p class="q">Build the word</p><div class="card">${thing(w, 'big')}<p class="big3">${esc(w.m)}</p></div><div class="slot" id="sl"></div><div class="pool" id="po">${T.map((t, i) => `<button class="tile" data-i="${i}">${esc(t)}</button>`).join('')}</div>`;
-    foot('<button class="btn idk" id="idk">Don’t know</button><button class="btn p" id="ck" disabled>Check</button>');
+    tips(w, el); foot('<button class="btn idk" id="idk">Don’t know</button><button class="btn p" id="ck" disabled>Check</button>');
     const draw = () => { $('#sl').innerHTML = pk.map((i, n) => `<button class="tile" data-n="${n}">${esc(T[i])}</button>`).join(''); $$('#po .tile').forEach((b, i) => { b.classList.toggle('used', pk.includes(i)); b.disabled = pk.includes(i); }); $('#ck').disabled = !pk.length; $$('#sl .tile').forEach(b => b.onclick = () => { if (!over) { pk.splice(+b.dataset.n, 1); draw(); } }); };
     $$('#po .tile').forEach((b, i) => b.onclick = () => { if (!over) { pk.push(i); draw(); } });
     const end = v => { if (over) return; over = true; const r = check(w, v, true); if (r.ops) delete r.ops; $('#sl').classList.add(r.ok ? 'ok' : 'no'); done(r.ok, { r }); }; $('#ck').onclick = () => end(pk.map(i => T[i]).join('')); $('#idk').onclick = () => end('');
   },
   type(w, el, done) { const g = gapOf(w), same = g && norm(g[1]) === norm(form(w)); el.innerHTML = `<p class="q">How do you spell it?</p><div class="card">${thing(w, 'big')}<p class="big3">${esc(w.m)}</p>${same ? `<p class="ex">${esc(g[0])}<span class="blank">&nbsp;</span>${esc(g[2])}${w.xm ? `<small>${esc(w.xm)}</small>` : ''}</p>` : ''}</div>`; typing(w, el, done); },
-  dict(w, el, done) { el.innerHTML = `<p class="q">Dictation</p>${bigPlay(w)}`; setTimeout(() => sayW(w), 300); typing(w, el, done); },
+  dict(w, el, done) { el.innerHTML = `<p class="q">Dictation</p>${bigPlay(w)}`; earTip(w, el, w.m); setTimeout(() => sayW(w), 300); typing(w, el, done); },
   match(w, el, done, grp) {
     const aud = SES.cur.aud && canHear(grp[0].b);
     const A = shuffle(grp), B = shuffle(grp), miss = new Set(); let sel = null, left = grp.length; foot('');
@@ -310,7 +319,7 @@ const EX = {
     $('#pk').onclick = () => { $('.pk', el).innerHTML = `<b>${esc(w.m)}</b>`; }; setTimeout(() => sayW(w), 250); choose(el, o.map(x => x.m), o, o.indexOf(w), '', done);
   },
   /* 聽聲音選拼法 */
-  hearpick(w, el, done) { const o = shuffle([w, ...others(w, 3, form)]); el.innerHTML = `<p class="q">Which word did you hear?</p>${bigPlay(w)}`; setTimeout(() => sayW(w), 300); choose(el, o.map(form), o, o.indexOf(w), 'w', done); },
+  hearpick(w, el, done) { const o = shuffle([w, ...others(w, 3, form)]); el.innerHTML = `<p class="q">Which word did you hear?</p>${bigPlay(w)}`; earTip(w, el, w.m); setTimeout(() => sayW(w), 300); choose(el, o.map(form), o, o.indexOf(w), 'w', done); },
   /* 補上缺的字母 */
   fix(w, el, done) { const h = holeOf(w), o = shuffle([h[1], ...vary(h[1]).slice(0, 2)]); SES.cur.ans = h[1]; el.innerHTML = `<p class="q">Complete the word</p><div class="card">${thing(w, 'big')}<p class="big3">${esc(w.m)}</p><p class="hole">${esc(h[0])}<span class="blank" id="bl">&nbsp;</span>${esc(h[2])}</p></div>`; choose(el, o, o.map(() => w), o.indexOf(h[1]), 'w', ok => { const b = $('#bl'); b.textContent = h[1]; b.classList.add('f'); done(ok, {}); }); $('.opts', el).classList.add('three'); },
   redo(w, el, done) { el.innerHTML = `<div class="end"><p class="n num">${SES.missed.size}</p><h3>${SES.missed.size === 1 ? 'word' : 'words'} to practise again</h3></div>`; foot('<button class="btn p" id="nx">Start</button>'); $('#nx').onclick = () => done(null); }
@@ -343,7 +352,7 @@ function item() {
   const s = SES; if (!s) return; closeFb();
   if (s.i >= s.q.length && s.kind === 'learn' && !s.r2 && s.missed.size) { s.r2 = true; const ms = [...s.missed].map(k => BYID[k]).filter(Boolean); s.q.push({ t: 'redo' }, ...(PLAY ? ms.flatMap(w => [{ t: 'intro', w, r2: true }]).concat(shuffle(ms).map(w => ({ t: 'type', w, r2: true }))) : drill(ms, { r2: true }))); }
   if (s.i >= s.q.length) { SES = null; foot(''); s.end(s); return; }
-  const it = s.q[s.i], el = $('#ex'); if (it.w) { it.t = usable(it.t, it.w); if (it.t === s.last && ALT[it.t] && s.kind !== 'test' && s.kind !== 'step' && !(PLAY && it.t === 'look')) it.t = ALT[it.t].map(t => usable(t, it.w)).find(t => t !== s.last) || it.t; } s.last = it.t; s.cur = it;
+  const it = s.q[s.i], el = $('#ex'); if (it.w) { it.t = usable(it.t, it.w); if (it.t === s.last && ALT[it.t] && s.kind !== 'test' && s.kind !== 'step' && !(PLAY && it.t === 'look')) it.t = ALT[it.t].map(t => usable(t, it.w)).find(t => t !== s.last) || it.t; } s.last = it.t; s.cur = it; it.hint = false;
   bar(s.i, s.q.length); el.innerHTML = ''; el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); scrollTo(0, 0);
   let once = false; EX[it.t](it.w, el, (ok, o) => { if (once || SES !== s) return; once = true; after(it, ok, o || {}); }, it.grp); fit();
 }
@@ -361,7 +370,7 @@ function after(it, ok, o) {
       if (it.r2) { if (!fine) s.r2bad.add(w.key); else if (!s.q.slice(s.i + 1).some(x => x.w === w) && !s.r2bad.has(w.key)) grade(w, 2, { init: true }); }
       else { if (!fine) s.missed.add(w.key); if (!s.q.slice(s.i + 1).some(x => x.w === w)) { s.fin.add(w.key); grade(w, s.missed.has(w.key) ? 1 : 3, { init: true }); } }
     } else if (!it.retry) {
-      if (s.kind === 'review' || !fine || !seen(w)) grade(w, fine ? (o.hint ? 2 : 3) : 1); if (PLAY && s.kind === 'review' && fine && LV(w) < 4) S.prog[w.b.id].lv[w.id] = LV(w) + 1; if (s.kind === 'review') log('rev'); s.graded.add(w.key);
+      if (s.kind === 'review' || !fine || !seen(w)) grade(w, fine ? (o.hint || it.hint ? 2 : 3) : 1); if (PLAY && s.kind === 'review' && fine && !it.hint && LV(w) < 4) S.prog[w.b.id].lv[w.id] = LV(w) + 1; if (s.kind === 'review') log('rev'); s.graded.add(w.key);
       if (!fine) { s.missed.add(w.key); if (s.kind === 'review') { s.q.splice(Math.min(s.q.length, s.i + 4), 0, { t: 'tiles', w, retry: true }); s.q.push({ t: 'dict', w, retry: true }); } }
     }
     save(); next();
@@ -419,6 +428,16 @@ const UNITS = { 232: [[0, 0], [1, 22], [2, 73], [3, 100], ['x', 166]], 477: [[4,
 function units(b) { const ws = wordsOf(b), T = b.lang === 'it' && UNITS[ws.length] || Array.from({ length: Math.max(1, Math.round(ws.length / 50)) }, (_, i) => [i + 1, i * 50, 1]); return T.map(([n, at, part], i) => ({ b, part, name: n === 'x' ? `Extras ${T[0][0]}–${T[i - 1][0]}` : `${part ? 'Part' : 'Unit'} ${n}`, ws: ws.slice(at, T[i + 1]?.[1]) })).filter(u => u.ws.length).map(u => ({ ...u, id: `${b.id}/${u.ws[0].id}` })); }
 const uLabel = u => { const n = u.b.name.split(': ').pop(); return !u.part ? u.name : units(u.b).length > 1 ? `${n}, part ${u.part && u.name.slice(5)}` : n; };
 const allUnits = () => { const a = BOOKS.filter(b => b.lang === cur()?.lang).flatMap(units), x = u => u.part || /^Extras/.test(u.name); return [...a.filter(u => !x(u)), ...a.filter(x)]; };
+/* 每課的封面：挑這課最有代表性的圖（這課常出現、別課少見），全部課都不重複；數字、日曆、符號和災難的圖不當封面 */
+const DULL = /^(quakep|breakit|firep|hellx|firec|gravep|cigarette|tank|cannon|trashcan|toilet|sickx|haveto|infox|again|always2?|right|soox|leftb|no|ok|forbid|notx|yesno|donex|second|third|fourth|fifth|oncex|horizx|verticalx|circax|sandx|beside2|threadx|what|quiet|year(10|sago)?|month|week|today|tomorrow|mon|tue|wed|thu|fri|sat|sun|mar|io|manx|womanx|sirx|adultx|eyep|eyecat|ask|name|where)$/;
+let COV = { k: '', m: {} };
+function coverOf(u) {
+  const A = allUnits(), k = A.map(x => x.id + x.ws.length).join(); if (COV.k !== k) {
+    const N = {}, all = {}, m = {}, used = new Set(), L = A.map(x => { const c = {}; x.ws.forEach(w => { const t = thingOf(w); if (t && w._lit && !DULL.test(t)) c[t] = (c[t] || 0) + 1; }); Object.keys(c).forEach(t => { N[t] = (N[t] || 0) + 1; all[t] = (all[t] || 0) + c[t]; }); return [x, c]; });
+    L.sort((a, b) => Object.keys(a[1]).length - Object.keys(b[1]).length).forEach(([x, c]) => { const v = t => c[t] * c[t] / all[t] + Math.min(c[t], 4) * .4, t = Object.keys(c).filter(t => !used.has(t)).sort((a, b) => v(b) - v(a))[0]; if (t) used.add(t); const near = t || x.ws.map(thingOf).find(t => t && !used.has(t) && !DULL.test(t)); if (near) used.add(near); m[x.id] = near || shapeOf(x.ws.length); }); COV = { k, m };
+  }
+  return COV.m[u.id] || shapeOf(u.ws.length);
+}
 const lessons = ws => { const n = SET().round, out = []; for (let i = 0; i < ws.length; i += n) out.push(ws.slice(i, i + n)); if (out.length > 1 && out[out.length - 1].length < 4) { const l = out.pop(); out[out.length - 1].push(...l); } return out; };
 const cpKey = sec => sec[sec.length - 1].at(-1).id;
 /* 每個字爬四階：1 認得 2 聽得懂 3 拼得出 4 寫得出。一關 10 個字分成 5 步：認字兩步，後面三階各一步
@@ -441,7 +460,7 @@ function climb(p, ws, old, fin) {
     ws.forEach(w => { const bad = s.bad[w.key] || 0, P = S.prog[w.b.id] = S.prog[w.b.id] || { c: {} }; grade(w, bad > 1 ? 1 : bad ? 2 : 3, { init: !p }); (P.lv = P.lv || {})[w.id] = p + 1; }); log('learn'); save(); fin(s);
   });
 }
-const met = ws => shuffle(ws.filter(w => LV(w) === 1)).slice(0, 2), after2 = (a, i, t) => `<button class="btn" data-a="go" data-v="${view()}" id="hm">Later</button><button class="btn p" data-a="${a}" data-i="${i}" id="nx">${t}</button>`;
+const met = ws => shuffle(ws.filter(w => LV(w) === 1)).slice(0, 2), after2 = (a, i, t) => `<button class="btn" data-a="go" data-v="${view()}" id="hm">Later</button><button class="btn p" data-a="${a}" data-i="${esc(i)}" id="nx">${t}</button>`;
 function step(b, l, i) {
   const { at, tot, now } = stepOf(l); climb(now.p, now.ws, now.p ? [] : met(l), s => { POP = i; const n = stepOf(l).now; win(s, n ? `Step ${at + 1} of ${tot} done` : 'Lesson complete', false, n ? after2('lesson', i, `Next: ${STEP[n.p]}`) : ''); });
 }
@@ -449,11 +468,12 @@ const NEXT = { 1: ['hear', 'hearpick'], 2: ['fix', 'tiles'], 3: ['type', 'dict']
 
 /* ===== Today：複習、今天的 Unità、學完的單元各一次故事和聽力 ===== */
 const fresh = u => u.ws.filter(w => !LV(w));
-/* 今天要學哪幾個單元，早上決定好就不變；換單字本或改每天幾個才重排 */
+/* 今天要學哪幾個單元：跟著學習進度走。學到一半的排最前面，學完才輪到下一課；在 Books 翻別課不影響。今天學完的留著打勾 */
 function plan(more) {
-  const b = cur(), d = dkey(), n = SET().units || 2, P = S.meta.plan, k = BOOKS.indexOf(b), all = [...BOOKS.slice(k), ...BOOKS.slice(0, k)].filter(x => x.lang === b.lang).flatMap(units);
-  const ok = P && P.d === d && P.b === b.id && P.n === n, ids = ok ? P.u : []; if (!ok || more) { const add = all.filter(u => fresh(u).length && !ids.includes(u.id)).slice(0, more ? 1 : n).map(u => u.id); S.meta.plan = { d, b: b.id, n, u: [...ids, ...add] }; save(); }
-  return S.meta.plan.u.map(i => all.find(u => u.id === i)).filter(Boolean);
+  const b = cur(); if (!b) return []; const d = dkey(), P = S.meta.plan, same = P && P.d === d && P.l === b.lang, x = (same ? P.x || 0 : 0) + (more ? 1 : 0), n = (SET().units || 2) + x, all = allUnits(), done = (same ? P.u : []).map(i => all.find(u => u.id === i)).filter(u => u && !fresh(u).length);
+  const open = all.filter(u => fresh(u).length), on = u => fresh(u).length < u.ws.length, out = [...done, ...[...open.filter(on), ...open.filter(u => !on(u))].slice(0, Math.max(0, n - done.length))], u = out.map(u => u.id);
+  if (!same || more || u.join() !== P.u.join()) { S.meta.plan = { d, l: b.lang, x, u }; save(); }
+  return out;
 }
 const TALES = () => (window.STORIES || []).filter(x => x.lang === cur()?.lang), stOf = id => (S.meta.st || {})[id] || 0;
 const unread = () => TALES().filter(x => !(stOf(x.id) & 1));
@@ -471,19 +491,19 @@ function week() {
 function today() {
   const b = cur(), us = plan(), due = dueList().length, any = WORDS.some(seen), T = unread(), rows = [];
   if (any) rows.push({ n: 'Review', s: due ? pl(due, 'word') + ' to remember' : 'All caught up', done: !due, a: due ? 'review' : 'early', im: 'x-pearl', sec: due * 8 });
-  us.forEach((u, i) => { const k = fresh(u).length, w = u.ws.find(w => thingOf(w) && w._lit); rows.push({ n: u.name, s: k && k === u.ws.length ? pl(k, 'new word') : `${u.ws.length - k} / ${u.ws.length} words`, done: !k, a: 'unit', i, im: w ? thingOf(w) : shapeOf(i + 1), sec: k * 20 }); });
+  us.forEach(u => { const k = fresh(u).length; rows.push({ n: u.name, s: k && k === u.ws.length ? pl(k, 'new word') : `${u.ws.length - k} / ${u.ws.length} words`, done: !k, a: 'unit', i: u.id, k, all: u.ws.length, im: coverOf(u), sec: k * 20 }); });
   extras(us).forEach(u => { const o = udOf(u), x = o.s ? STORIES.find(x => x.id === o.x) : T.shift(), many = ` data-u="${esc(u.id)}"`;
     if (x) rows.push({ n: 'Story', s: x.t, done: !!o.s, a: 'tale', at: many + (o.s ? ` data-id="${x.id}"` : ` data-id="${x.id}"`), im: x.img, sec: 100 }); });
-  const now = rows.findIndex(x => !x.done), min = Math.ceil(rows.reduce((a, x) => a + (x.done ? 0 : x.sec), 0) / 60), at = x => `data-a="${x.a}"${x.i == null ? '' : ` data-i="${x.i}"`}${x.at || ''}`;
+  const now = rows.findIndex(x => !x.done), min = Math.ceil(rows.reduce((a, x) => a + (x.done ? 0 : x.sec), 0) / 60), at = x => `data-a="${x.a}"${x.i == null ? '' : ` data-i="${esc(x.i)}"`}${x.at || ''}`;
   show(`${head(now < 0 ? 'Done for today' : 'Today', `<button class="ic" data-a="set" aria-label="Settings">${IC.gear}</button>`)}
 <p class="sub">${[now < 0 ? '' : `About ${min} min left`, streak() > 1 ? `${streak()} days in a row` : ''].filter(Boolean).join(', ') || '&nbsp;'}</p>
 ${week()}
 <ol class="route" style="--c:${rows.length}">${rows.map((x, i) => `<li class="${x.done ? 'done' : i === now ? 'now' : ''}"><span class="dot num">${x.done ? IC.ok : i + 1}</span><button ${at(x)}><span class="tx"><b>${x.n}</b><small>${esc(x.s)}</small></span>${img(x.im)}</button></li>`).join('')}</ol>
-<button class="btn p go" ${now < 0 ? 'data-a="extra"' : at(rows[now])}>${now < 0 ? 'Add another unit' : `${rows[now].a === 'unit' && fresh(us[rows[now].i]).length < us[rows[now].i].ws.length ? 'Continue' : 'Start'} ${rows[now].n}`}</button>`);
+<button class="btn p go" ${now < 0 ? 'data-a="extra"' : at(rows[now])}>${now < 0 ? 'Add another unit' : `${rows[now].a === 'unit' && rows[now].k < rows[now].all ? 'Continue' : 'Start'} ${rows[now].n}`}</button>`);
 }
 function unit(i) {
-  const u = plan()[i]; if (!u) return go('home'); const left = fresh(u); if (!left.length) { PS = null; return go('course'); }
-  if (u.b.id !== cur().id) { S.meta.plan.b = u.b.id; setSet({ cur: u.b.id }); PS = null; }
+  const u = allUnits().find(u => u.id === i); if (!u) return go('home'); const left = fresh(u); if (!left.length) { PS = null; return go('course'); }
+  if (u.b.id !== cur().id) { setSet({ cur: u.b.id }); PS = null; }
   climb(0, parts(left.length, 5) < 2 ? left : left.slice(0, 5), met(u.ws), s => { const k = fresh(u).length; POP = -1; win(s, k ? `${u.ws.length - k} of ${u.ws.length} words` : `${u.name} learned`, false, k ? after2('unit', i, `Next ${parts(k, 5) < 2 ? k : 5} words`) : ''); });
 }
 
@@ -619,7 +639,7 @@ const langKey = b => LANGS[b.lang] ? b.lang : 'none';
 let LG = null;
 /* 橫條切 Vocabulary / Stories；單字直接攤開成 Unit 0、1、2… */
 let UN = '';
-const unitRow = u => { const k = u.ws.filter(LV).length, w = u.ws.find(w => thingOf(w) && w._lit); return `<button class="tl" data-a="uopen" data-u="${esc(u.id)}">${img(w ? thingOf(w) : shapeOf(u.ws.length))}<span><b>${esc(uLabel(u))}</b><small class="num">${k} / ${u.ws.length} words</small></span><i class="ck${k === u.ws.length ? ' got' : ''}">${k === u.ws.length ? IC.ok : IC.go}</i></button>`; };
+const unitRow = u => { const k = u.ws.filter(LV).length; return `<button class="tl" data-a="uopen" data-u="${esc(u.id)}">${img(coverOf(u))}<span><b>${esc(uLabel(u))}</b><small class="num">${k} / ${u.ws.length} words</small></span><i class="ck${k === u.ws.length ? ' got' : ''}">${k === u.ws.length ? IC.ok : IC.go}</i></button>`; };
 function books() {
   if (PLAY && cur()) { const st = view() === 'stories', ls = [...new Set(BOOKS.map(langKey))]; UN = ''; return show(`${head('Books', `<button class="ic" data-a="go" data-v="import" aria-label="Add words">${IC.plus}</button>`)}<div class="seg" role="group" aria-label="Library">${[['books', 'Vocabulary'], ['stories', 'Stories']].map(([v, n]) => `<button data-a="go" data-v="${v}" aria-pressed="${(v === 'stories') === st}">${n}</button>`).join('')}</div>${ls.length > 1 ? `<div class="lgs">${ls.map(l => `<button class="pill" data-a="lg" data-l="${l}" aria-pressed="${l === langKey(cur())}">${langName(l)}</button>`).join('')}</div>` : ''}<div class="tales">${st ? TALES().map(taleRow).join('') || '<p class="m c">No stories in this language yet</p>' : allUnits().map(unitRow).join('')}</div>`); }
   const ls = [...new Set(BOOKS.map(langKey))];
@@ -832,7 +852,7 @@ function drawTabs() { const v = view(), on = { lang: 'books', book: 'books', imp
 addEventListener('hashchange', route); addEventListener('pagehide', leave);
 const curW = () => SES?.cur?.w || (SC && SC.list[SC.i]);
 const ACT = {
-  go: e => go(e.dataset.v), lesson: e => lesson(+e.dataset.i), unit: e => unit(+e.dataset.i), extra: () => { plan(true); today(); }, tale: e => tale(e.dataset.id, e.dataset.u), set: () => settings(), uopen: e => { UN = e.dataset.u; const b = BOOKS.find(b => units(b).some(u => u.id === UN)); if (b !== cur()) setSet({ cur: b.id }); go('book'); }, ulearn: () => { const b = cur(), u = units(b).find(u => u.id === UN), A = secs(b), a = A.findIndex(x => x.name === u?.name && !cpDone(b, x)); PS = { b: b.id, i: Math.max(0, a < 0 ? A.findIndex(x => x.name === u?.name) : a) }; go('course'); }, ucards: () => { CD = null; CU = UN; go('cards'); }, lg: e => { const b = BOOKS.find(b => langKey(b) === e.dataset.l); setSet({ cur: b.id }); UN = CU = ''; CD = null; books(); }, boss: () => boss(), sec: e => { PS.i += +e.dataset.d; path(); }, backup, lang: e => { LG = e.dataset.l; go('lang'); }, quit: () => route(), learn: () => learn(), more: learnGo, peek: e => peek(BYID[e.dataset.w]), help, review: () => review(), early: () => review(true), test: () => dictTest(),
+  go: e => go(e.dataset.v), lesson: e => lesson(+e.dataset.i), unit: e => unit(e.dataset.i), extra: () => { plan(true); today(); }, tale: e => tale(e.dataset.id, e.dataset.u), set: () => settings(), uopen: e => { UN = e.dataset.u; const b = BOOKS.find(b => units(b).some(u => u.id === UN)); if (b !== cur()) setSet({ cur: b.id }); go('book'); }, ulearn: () => { const b = cur(), u = units(b).find(u => u.id === UN), A = secs(b), a = A.findIndex(x => x.name === u?.name && !cpDone(b, x)); PS = { b: b.id, i: Math.max(0, a < 0 ? A.findIndex(x => x.name === u?.name) : a) }; go('course'); }, ucards: () => { CD = null; CU = UN; go('cards'); }, lg: e => { const b = BOOKS.find(b => langKey(b) === e.dataset.l); setSet({ cur: b.id }); UN = CU = ''; CD = null; books(); }, boss: () => boss(), sec: e => { PS.i += +e.dataset.d; path(); }, backup, lang: e => { LG = e.dataset.l; go('lang'); }, quit: () => route(), learn: () => learn(), more: learnGo, peek: e => peek(BYID[e.dataset.w]), help, review: () => review(), early: () => review(true), test: () => dictTest(),
   open: e => { setSet({ cur: e.dataset.b }); go('book'); }, bookset: bookSet, add: () => editWord(), fill: fillBook,
   say: () => curW() && sayW(curW()), slow: () => curW() && sayW(curW(), .55), sayw: e => sayW(BYID[e.dataset.w]), mute: () => { if ($('#fb').className) return; noAudio = true; hush(); item(); }
 };
@@ -850,5 +870,5 @@ document.addEventListener('keydown', e => {
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ imp: { to: IMP.to, name: IMP.name, lang: IMP.lang, mode: IMP.mode, text: IMP.text, items: IMP.items } }));
 const boot = d => { if (d?.imp) Object.assign(IMP, d.imp); route(); connect().finally(() => { booted = true; if (SYNC === 'local' && !COL) setTimeout(() => { if (idle() && view() === 'home') home(); }, 4000); }); connectAI(); };
 hot?.ready ? hot.ready(boot) : boot(hot?.data);
-if (location.protocol === 'file:') window.__t = { fsrs, check, chunks, parseText, classify, mergeDoc, get S() { return S; }, get SES() { return SES; }, get BYID() { return BYID; }, form, cur, get WORDS() { return WORDS; }, form, buildLearn, stepOf, vary, holeOf, units: PLAY && units, secs: PLAY && secs, LV, thingOf, fit, SET, dialog, grade, get ST() { return ST; } };
+if (location.protocol === 'file:') window.__t = { fsrs, check, chunks, parseText, classify, mergeDoc, get S() { return S; }, get SES() { return SES; }, get BYID() { return BYID; }, form, cur, get WORDS() { return WORDS; }, form, buildLearn, stepOf, vary, units: PLAY && units, secs: PLAY && secs, LV, thingOf, fit, SET, dialog, grade, allUnits, start, holeOf, get ST() { return ST; } };
 }
