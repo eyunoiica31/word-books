@@ -115,7 +115,7 @@ async function connect() {
       for (const d of snap.docs) { const v = d.data(); if (!v) continue; mergeDoc(d.id, v); if (!snap.metadata?.fromCache) SERVER[d.id] = stable(v); }
       try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
       if (!snap.metadata?.fromCache) SYNC = 'ok';
-      rebuild(); if (!SES && !SC && !ST && !$('dialog') && ['home', 'books', 'lang', 'stats'].includes(view())) VIEWS[view()]();
+      rebuild(); if (idle() && ['home', 'books', 'lang', 'stats'].includes(view())) VIEWS[view()]();
       if (!snap.metadata?.fromCache) { COL = col; clearTimeout(pushT); pushT = setTimeout(push, 300); }
     }, () => { SYNC = 'fail'; });
   } catch (e) { SYNC = 'fail'; }
@@ -226,7 +226,7 @@ const hid = t => { let h = 2166136261; for (const c of t.trim().toLowerCase()) h
 const thingOf = w => { if (w._th === undefined) { w._th = ''; w._lit = false; const own = PLAY && window.OWN && OWN[hid(full(w))] || '';
   for (const m of [w.m, w.m.replace(/（[^）]*）|\([^)]*\)/g, '')].flatMap(x => x.split(/[／/、，,;；]/))) if (TH[m.trim()] && !(m.trim() === '花' && /^v/.test(w.p || ''))) { w._th = TH[m.trim()]; w._lit = LIT.has(m.trim()); break; }
   if (own) { w._lit = own[0] === '!'; w._th = own === '-' ? '' : own.replace('!', ''); } } return w._th; }; // 前面有 ! 是圖就是這個字，- 是畫不出來就不放圖
-const img = (n, cls = '') => `<img class="th ${cls}" src="things/${n}.webp" alt="" draggable="false" onerror="this.remove()">`;
+const img = (n, cls = '') => `<img class="th ${cls}" src="things/${n}.webp?v=${window.VER?.[n] || 0}" alt="" draggable="false" onerror="this.remove()">`;
 const thing = (w, cls) => thingOf(w) ? img(thingOf(w), cls) : '';
 const SHAPES = ['pearl', 'ring', 'tangle', 'berry', 'spot', 'pins', 'gem', 'burr', 'pill'], shapeOf = n => 'x-' + SHAPES[n % SHAPES.length];
 
@@ -647,7 +647,7 @@ const dueToday = () => WORDS.filter(w => seen(w) && card(w).u < dayAt(1));
 let dueT = 0;
 function due() {
   const all = dueToday().sort((a, b) => card(a).u - card(b).u), ready = all.filter(isDue).length, tm = WORDS.filter(w => seen(w) && card(w).u >= dayAt(1) && card(w).u < dayAt(2)).length; clearTimeout(dueT);
-  if (all.length > ready) dueT = setTimeout(() => { if (view() === 'due' && !SES && !$('dialog')) { drawTabs(); due(); } }, 3e4);
+  if (all.length > ready) dueT = setTimeout(() => { if (view() === 'due' && idle()) { drawTabs(); due(); } }, 3e4);
   if (!all.length) return show(`<div class="tdh none">${img('x-pearl', 'big')}<h1>All caught up</h1><p>${tm ? `${pl(tm, 'word')} due tomorrow` : 'Words you learn will come back here'}</p></div><button class="btn p go" data-a="go" data-v="cards">Open cards</button>`);
   show(`<div class="tdh"><h1>Due today</h1><p class="num">${pl(all.length, 'word')}</p></div>${[...GAP, 'Longer'].map((n, i) => { const L = all.filter(w => level(card(w)) === i); return L.length ? `<section class="due"><h2>${n}<span class="num">${L.length}</span></h2><div>${L.map(w => `<button class="chip${isDue(w) ? '' : ' wait'}" data-a="peek" data-w="${esc(w.key)}">${esc(form(w))}</button>`).join('')}</div></section>` : ''; }).join('')}<div class="dock"><button class="btn p" data-a="review"${ready ? '' : ' disabled'}>${ready ? `Review ${ready > 20 ? `20 of ${ready}` : pl(ready, 'word')}` : `Ready ${status(all[0]).toLowerCase()}`}</button></div>`);
 }
@@ -773,6 +773,7 @@ async function fillBook(btn) { const b = cur(); if (IMP.busy) return; btn.disabl
 
 /* ===== 路由與事件 ===== */
 const VIEWS = { course: path, stories: books, due: () => PLAY ? due() : home(), cards: () => PLAY ? cards() : home(), home, books, lang, book, stats, options: () => { if (PLAY) home(); settings(); }, import: importer };
+const idle = () => !SES && !SC && !ST && !$('dialog') && !document.body.classList.contains('imm'); // 過關畫面還開著時不能重畫
 const view = () => { const h = location.hash.slice(1); return Object.hasOwn(VIEWS, h) ? h : 'home'; };
 let FROM = '', LASTV = '', booted = false;
 /* 中途離開：答過的字照目前的表現記下來 */
@@ -799,7 +800,7 @@ document.addEventListener('keydown', e => {
 });
 /* 換新版時保留打到一半的匯入內容 */
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ imp: { to: IMP.to, name: IMP.name, lang: IMP.lang, mode: IMP.mode, text: IMP.text, items: IMP.items } }));
-const boot = d => { if (d?.imp) Object.assign(IMP, d.imp); route(); connect().finally(() => { booted = true; if (SYNC === 'local' && !COL) setTimeout(() => { if (!SES && !SC && !ST && view() === 'home') home(); }, 4000); }); connectAI(); };
+const boot = d => { if (d?.imp) Object.assign(IMP, d.imp); route(); connect().finally(() => { booted = true; if (SYNC === 'local' && !COL) setTimeout(() => { if (idle() && view() === 'home') home(); }, 4000); }); connectAI(); };
 hot?.ready ? hot.ready(boot) : boot(hot?.data);
 if (location.protocol === 'file:') window.__t = { fsrs, check, chunks, parseText, classify, mergeDoc, get S() { return S; }, get SES() { return SES; }, get BYID() { return BYID; }, form, cur, get WORDS() { return WORDS; }, form, buildLearn, stepOf, vary, holeOf, units: PLAY && units, secs: PLAY && secs, LV, thingOf, fit,  get ST() { return ST; } };
 }
