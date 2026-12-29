@@ -253,11 +253,11 @@ function choose(el, opts, ws, right, cls, done) {
 function tips(w, el) {
   const t = $('.card .t', el), c = $('.card .big3', el); if ($('.mean', el)) return; const e = t || c; if (!e || !t && !canSay(w.b)) return;
   e.classList.add('tip'); e.tabIndex = 0; e.setAttribute('role', 'button'); e.setAttribute('aria-label', `${e.textContent.trim()}, hint`);
-  const go = () => { if ($('#fb').className) return; if (SES?.cur) SES.cur.hint = true; if ($('.blank', e) && !$('.hole', el)) say(plainEx(w), w.b); else sayW(w); if (!t) { e.classList.add('on'); setTimeout(() => e.classList.remove('on'), 900); return; } const o = $('.tipb', e.parentNode); if (o) return o.remove(); const b = document.createElement('span'); b.className = 'tipb'; b.setAttribute('role', 'status'); b.textContent = w.m; e.before(b); };
+  const go = () => { if ($('#fb').className) return; if (SES?.cur) SES.cur.hint = true; if ($('.blank', e) && !$('.hole', el)) say(plainEx(w), w.b); else sayW(w); if (!t) { e.classList.add('on'); setTimeout(() => e.classList.remove('on'), 900); return; } const o = $('.tipb', e); if (o) return o.remove(); const b = document.createElement('span'); b.className = 'tipb'; b.setAttribute('role', 'status'); b.textContent = w.m; e.append(b); };
   e.onclick = go; e.onkeydown = v => { if (v.target === e && (v.key === 'Enter' || v.key === ' ')) { v.preventDefault(); v.stopPropagation(); go(); } };
 }
 /* 聽力題沒有字可以點：給一個 Hint，聽音選意思的給拼法，聽音拼字的給意思 */
-function earTip(w, el, text) { const b = document.createElement('button'); b.className = 'link'; b.textContent = 'Hint'; $('.play + .c', el).prepend(b); b.onclick = () => { if ($('#fb').className) return; if (SES?.cur) SES.cur.hint = true; const x = document.createElement('p'); x.className = 'eart in'; x.textContent = text; $('.play', el).after(x); b.remove(); sayW(w); }; }
+function earTip(w, el, text) { const b = document.createElement('button'); b.className = 'link'; b.textContent = 'Hint'; $('.play + .c', el).prepend(b); b.onclick = () => { if ($('#fb').className) return; if (SES?.cur) SES.cur.hint = true; const x = document.createElement('span'); x.className = 'eart'; x.setAttribute('role', 'status'); x.textContent = text; b.replaceWith(x); sayW(w); }; }
 const foot = h => { $('.foot')?.remove(); if (h) { const f = document.createElement('div'); f.className = 'foot'; f.innerHTML = `<div>${h}</div>`; main.append(f); } };
 const bigPlay = w => `<button class="play spk" data-a="say" aria-label="Play">${IC.spk}</button><p class="c"><button class="link" data-a="slow">Slower</button><button class="link" data-a="mute">Can’t listen now</button></p>`;
 function typing(w, el, done) {
