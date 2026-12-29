@@ -208,7 +208,8 @@ addEventListener('resize', fit); document.fonts?.ready.then(fit);
 
 /* ===== 立體物：THINGS 是「物件: 中文意思」，用意思找，所以哪一種語言都對得上 ===== */
 const TH = {}; if (PLAY && window.THINGS) for (const k in THINGS) THINGS[k].split(' ').forEach(m => TH[m] ??= k);
-const thingOf = w => { if (w._th === undefined) { w._th = ''; for (const m of [w.m, w.m.replace(/（[^）]*）|\([^)]*\)/g, '')].flatMap(x => x.split(/[／/、，,;；]/))) if (TH[m.trim()] && !(m.trim() === '花' && /^v/.test(w.p || ''))) { w._th = TH[m.trim()]; break; } } return w._th; };
+const LIT = new Set(Object.keys(TH)); if (PLAY && window.HINTS) for (const k in HINTS) HINTS[k].split(' ').forEach(m => TH[m] ??= k); // 聯想的物件只幫忙記，不出看圖題
+const thingOf = w => { if (w._th === undefined) { w._th = ''; for (const m of [w.m, w.m.replace(/（[^）]*）|\([^)]*\)/g, '')].flatMap(x => x.split(/[／/、，,;；]/))) if (TH[m.trim()] && !(m.trim() === '花' && /^v/.test(w.p || ''))) { w._th = TH[m.trim()]; w._lit = LIT.has(m.trim()); break; } } return w._th; };
 const img = (n, cls = '') => `<img class="th ${cls}" src="things/${n}.webp" alt="" draggable="false" onerror="this.remove()">`;
 const thing = (w, cls) => thingOf(w) ? img(thingOf(w), cls) : '';
 const SHAPES = ['pearl', 'ring', 'tangle', 'berry', 'spot', 'pins', 'gem', 'burr', 'pill'], shapeOf = n => 'x-' + SHAPES[n % SHAPES.length];
@@ -281,8 +282,8 @@ const EX = {
   redo(w, el, done) { el.innerHTML = `<div class="end"><p class="n num">${SES.missed.size}</p><h3>${SES.missed.size === 1 ? 'word' : 'words'} to practise again</h3></div>`; foot('<button class="btn p" id="nx">Start</button>'); $('#nx').onclick = () => done(null); }
 };
 /* 這題現在能不能出；不能就換一種 */
-const picks = w => { const has = new Set([thingOf(w)]), out = []; for (const x of [...shuffle(WORDS.filter(x => x.b === w.b)), ...shuffle(WORDS.filter(x => x.b !== w.b))]) { const t = thingOf(x); if (t && !has.has(t) && x.m !== w.m) { has.add(t); out.push(x); if (out.length > 2) break; } } return out; };
-function usable(t, w) { if (t === 'pic' && (!thingOf(w) || picks(w).length < 3)) t = 'mean'; if (t === 'hear' && !canHear(w.b)) t = 'mean'; if (t === 'dict' && !canHear(w.b)) t = 'type'; if (t === 'gap' && (!gapOf(w) || others(w, 1, form).length < 1)) t = 'tiles'; if (t === 'tiles' && chunks(form(w)).length < 2) t = 'type'; if ((t === 'mean' || t === 'hear') && !others(w, 1, x => x.m).length) t = 'type'; if (t === 'pick' && !others(w, 1, form).length) t = 'type'; return t; }
+const picks = w => { const has = new Set([thingOf(w)]), out = []; for (const x of [...shuffle(WORDS.filter(x => x.b === w.b)), ...shuffle(WORDS.filter(x => x.b !== w.b))]) { const t = thingOf(x); if (t && x._lit && !has.has(t) && x.m !== w.m) { has.add(t); out.push(x); if (out.length > 2) break; } } return out; };
+function usable(t, w) { if (t === 'pic' && (!thingOf(w) || !w._lit || picks(w).length < 3)) t = 'mean'; if (t === 'hear' && !canHear(w.b)) t = 'mean'; if (t === 'dict' && !canHear(w.b)) t = 'type'; if (t === 'gap' && (!gapOf(w) || others(w, 1, form).length < 1)) t = 'tiles'; if (t === 'tiles' && chunks(form(w)).length < 2) t = 'type'; if ((t === 'mean' || t === 'hear') && !others(w, 1, x => x.m).length) t = 'type'; if (t === 'pick' && !others(w, 1, form).length) t = 'type'; return t; }
 
 /* ===== 練習流程 ===== */
 const ALT = { pic: ['mean'], type: ['tiles', 'gap'], dict: ['type', 'tiles'], tiles: ['type'], gap: ['tiles', 'type'], mean: ['pick'], hear: ['pick'], pick: ['mean'] };
@@ -395,7 +396,7 @@ function lesson(i) {
 /* 每 5 個字：看一眼、認字、配對、拼寫 */
 function playLearn(b, ws, i) {
   const q = [], R = ['mean', 'hear', 'pick']; let r = 0, d = 0;
-  for (let k = 0; k < ws.length; k += 5) { const g = ws.slice(k, k + 5); q.push({ t: 'look', w: null, grp: g }, ...shuffle(g).map(w => { const t = R[r++ % 3]; return { t: t === 'mean' && thingOf(w) ? 'pic' : t, w }; })); if (g.length > 2) q.push({ t: 'match', w: null, grp: g.slice(0, 4) }); q.push(...shuffle(g).map(w => ({ t: ['tiles', 'dict', 'type'][d++ % 3], w }))); }
+  for (let k = 0; k < ws.length; k += 5) { const g = ws.slice(k, k + 5); q.push({ t: 'look', w: null, grp: g }, ...shuffle(g).map(w => { const t = R[r++ % 3]; return { t: t === 'mean' && thingOf(w) && w._lit ? 'pic' : t, w }; })); if (g.length > 2) q.push({ t: 'match', w: null, grp: g.slice(0, 4) }); q.push(...shuffle(g).map(w => ({ t: ['tiles', 'dict', 'type'][d++ % 3], w }))); }
   start('learn', q, s => { log('learn'); save(); POP = i; win(s, 'Lesson complete'); });
 }
 /* 關卡考：整個 section 抽 15 題，錯 3 題就重來 */
