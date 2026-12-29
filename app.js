@@ -698,6 +698,54 @@ function settings() {
 }
 function help() { const d = dialog('<h3>No sound?</h3><ol><li>Turn off silent mode and raise the volume</li><li>On iPhone, go to Settings → Accessibility → Spoken Content → Voices and download a voice</li><li>Still nothing? Open this page in Safari or Chrome</li></ol><button class="btn p" style="width:100%;margin-top:24px">OK</button>'); $('button', d).onclick = () => d.close(); }
 
+/* ===== 自己刻的元件：原生的 select、日期、滑桿、開關、勾選框只留著存值，畫面和操作都換成這裡的 ===== */
+const fire = (el, ...t) => t.forEach(n => el.dispatchEvent(new Event(n, { bubbles: true })));
+const nameOf = el => el.getAttribute('aria-label') || [...(el.closest('label')?.childNodes || [])].filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join(' ').trim() || 'Choose';
+const sheet = (t, h) => { const d = dialog(`<div class="gr"></div><div class="sh-h"><h3>${esc(t)}</h3><button type="button" class="ic" data-x aria-label="Close">${IC.x}</button></div>${h}`); d.classList.add('sheet'); d.setAttribute('aria-label', t); $('[data-x]', d).onclick = () => d.close(); return d; };
+function skinSelect(el) {
+  const O = [...el.options], set = i => { if (el.selectedIndex === i) return; el.selectedIndex = i; draw(); fire(el, 'input', 'change'); }; let draw;
+  if (O.length > 1 && O.length < 6 && O.every(o => o.text.length < 6) && !$('optgroup', el)) { // 選項少又短：直接攤開
+    const b = document.createElement('div'); b.className = 'pickseg'; b.setAttribute('role', 'radiogroup'); b.setAttribute('aria-label', nameOf(el)); b.innerHTML = O.map((o, i) => `<button type="button" role="radio" data-n="${i}">${esc(o.text)}</button>`).join('');
+    draw = () => $$('button', b).forEach((x, i) => { x.setAttribute('aria-checked', i === el.selectedIndex); x.tabIndex = i === el.selectedIndex ? 0 : -1; });
+    b.onclick = e => { e.preventDefault(); const x = e.target.closest('button'); if (x) set(+x.dataset.n); };
+    b.onkeydown = e => { const k = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!k) return; e.preventDefault(); const i = (el.selectedIndex + k + O.length) % O.length; set(i); $$('button', b)[i]?.focus(); }; draw(); return b;
+  }
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'field pickb'; b.setAttribute('aria-haspopup', 'listbox'); draw = () => { b.innerHTML = `<span>${esc(el.selectedOptions[0]?.text || '')}</span>${IC.go}`; b.setAttribute('aria-label', `${nameOf(el)}, ${el.selectedOptions[0]?.text || ''}`); };
+  b.onclick = e => { e.preventDefault(); let g = ''; const d = sheet(nameOf(el), `<div class="opts-l" role="listbox">${O.map((o, i) => { const l = o.parentNode.label || '', h = l && l !== g ? `<p>${esc(l)}</p>` : ''; g = l; return `${h}<button type="button" role="option" data-n="${i}" aria-selected="${i === el.selectedIndex}"><span>${esc(o.text)}</span><i>${IC.ok}</i></button>`; }).join('')}</div>`), B = $$('[data-n]', d), at = B[el.selectedIndex];
+    at?.scrollIntoView({ block: 'center' }); at?.focus({ preventScroll: true }); $('.opts-l', d).onclick = e => { const x = e.target.closest('[data-n]'); if (x) { d.close(); set(+x.dataset.n); } };
+    $('.opts-l', d).onkeydown = e => { const i = B.indexOf(document.activeElement), j = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: B.length - 1 }[e.key]; if (j === undefined) return; e.preventDefault(); B[Math.max(0, Math.min(B.length - 1, j))].focus(); }; };
+  draw(); return b;
+}
+const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function skinDate(el) {
+  const b = document.createElement('button'), iso = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`, set = v => { el.value = v; draw(); fire(el, 'input', 'change'); }; b.type = 'button'; b.className = 'field pickb';
+  const draw = () => { const [y, m, d] = el.value.split('-').map(Number), t = el.value ? `${d} ${MON[m - 1]} ${y}` : 'No date'; b.innerHTML = `<span>${t}</span>${IC.go}`; b.setAttribute('aria-label', `${nameOf(el)}, ${t}`); };
+  b.onclick = e => { e.preventDefault(); const n = new Date(), now = iso(n.getFullYear(), n.getMonth(), n.getDate()); let [y, m] = (el.value || now).split('-').map(Number); m--;
+    const d = sheet(nameOf(el), '<div class="cal"></div><div class="row" style="margin-top:16px"><button type="button" class="btn" data-v="">Clear</button></div>'), c = $('.cal', d);
+    const month = () => { const f = (new Date(y, m, 1).getDay() + 6) % 7, k = new Date(y, m + 1, 0).getDate(); c.innerHTML = `<div class="cal-h"><button type="button" class="ic" data-m="-1" aria-label="Previous month">${IC.go}</button><b aria-live="polite">${MON[m]} ${y}</b><button type="button" class="ic" data-m="1" aria-label="Next month">${IC.go}</button></div><div class="cal-g">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<small>${x}</small>`).join('')}${'<span></span>'.repeat(f)}${Array.from({ length: k }, (_, i) => { const v = iso(y, m, i + 1); return `<button type="button" class="num${v === now ? ' now' : ''}" data-v="${v}" aria-label="${i + 1} ${MON[m]}" aria-pressed="${v === el.value}">${i + 1}</button>`; }).join('')}</div>`; };
+    d.addEventListener('click', e => { const x = e.target.closest('[data-m],[data-v]'); if (!x) return; if (x.dataset.m) { const t = new Date(y, m + +x.dataset.m, 1); y = t.getFullYear(); m = t.getMonth(); month(); $(`[data-m="${x.dataset.m}"]`, c).focus(); } else { d.close(); set(x.dataset.v); } }); month(); };
+  draw(); return b;
+}
+function skinRange(el) {
+  const b = document.createElement('div'), lo = +el.min, hi = +el.max, st = +el.step || 1; b.className = 'slide'; b.tabIndex = 0; b.setAttribute('role', 'slider'); b.setAttribute('aria-label', nameOf(el)); b.setAttribute('aria-valuemin', lo); b.setAttribute('aria-valuemax', hi); b.innerHTML = '<i></i><b></b><output class="num"></output>';
+  const draw = () => { const t = `${(+el.value).toFixed(2).replace(/0$/, '')}×`; b.style.setProperty('--k', (el.value - lo) / (hi - lo)); $('output', b).textContent = t; b.setAttribute('aria-valuenow', el.value); b.setAttribute('aria-valuetext', t); };
+  const put = v => { el.value = Math.min(hi, Math.max(lo, lo + Math.round((v - lo) / st) * st)); draw(); fire(el, 'input'); }, at = e => { const r = b.getBoundingClientRect(); put(lo + (hi - lo) * (e.clientX - r.left - 14) / (r.width - 28)); }; let on = false, was;
+  b.onpointerdown = e => { on = true; was = el.value; try { b.setPointerCapture(e.pointerId); } catch (_) {} b.classList.add('on'); at(e); }; b.onpointermove = e => on && at(e);
+  b.onpointerup = b.onpointercancel = () => { if (!on) return; on = false; b.classList.remove('on'); if (el.value !== was) fire(el, 'change'); }; b.onclick = e => e.preventDefault();
+  b.onkeydown = e => { const k = { ArrowRight: st, ArrowUp: st, ArrowLeft: -st, ArrowDown: -st }[e.key], v = e.key === 'Home' ? lo : e.key === 'End' ? hi : k ? +el.value + k : null; if (v === null) return; e.preventDefault(); put(v); fire(el, 'change'); }; draw(); return b;
+}
+function skinCheck(el) {
+  const sw = el.classList.contains('sw'), b = document.createElement('button'); b.type = 'button'; b.className = sw ? 'swb' : 'chk'; b.disabled = el.disabled; b.setAttribute('role', sw ? 'switch' : 'checkbox'); b.innerHTML = sw ? '<i></i>' : IC.ok; const nm = nameOf(el); b.setAttribute('aria-label', nm === 'Choose' ? $('b', el.closest('label') || document)?.textContent || nm : nm);
+  const draw = () => b.setAttribute('aria-checked', el.checked); el.addEventListener('change', draw); b.onclick = e => { e.preventDefault(); e.stopPropagation(); el.checked = !el.checked; fire(el, 'change'); }; draw(); return b;
+}
+function skin(root) {
+  for (const el of root.querySelectorAll('select:not([data-sk]),input:is([type=date],[type=range],[type=checkbox]):not([data-sk])')) {
+    el.dataset.sk = 1; const u = el.tagName === 'SELECT' ? skinSelect(el) : { date: skinDate, range: skinRange, checkbox: skinCheck }[el.type](el); el.hidden = true; el.tabIndex = -1; el.before(u);
+    const l = el.closest('label'); if (l && !l.dataset.sk) { l.dataset.sk = 1; l.addEventListener('click', e => { if (e.target.closest('button,.slide,.pickseg')) return; e.preventDefault(); if (u.matches('button')) u.click(); }); }
+  }
+}
+new MutationObserver(() => skin(document)).observe(document.documentElement, { childList: true, subtree: true });
+
 /* ===== 對話框 ===== */
 function dialog(h) { const d = document.createElement('dialog'); d.className = 'dlg'; d.innerHTML = h; document.body.append(d); d.onclose = () => d.remove(); d.onclick = e => { if (e.target === d) d.close(); }; d.showModal(); return d; }
 const sure = (b, t, f) => b.onclick = () => { if (b.dataset.s) f(); else { b.dataset.s = 1; b.textContent = t; b.style.background = 'var(--no)'; } };
@@ -802,5 +850,5 @@ document.addEventListener('keydown', e => {
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ imp: { to: IMP.to, name: IMP.name, lang: IMP.lang, mode: IMP.mode, text: IMP.text, items: IMP.items } }));
 const boot = d => { if (d?.imp) Object.assign(IMP, d.imp); route(); connect().finally(() => { booted = true; if (SYNC === 'local' && !COL) setTimeout(() => { if (idle() && view() === 'home') home(); }, 4000); }); connectAI(); };
 hot?.ready ? hot.ready(boot) : boot(hot?.data);
-if (location.protocol === 'file:') window.__t = { fsrs, check, chunks, parseText, classify, mergeDoc, get S() { return S; }, get SES() { return SES; }, get BYID() { return BYID; }, form, cur, get WORDS() { return WORDS; }, form, buildLearn, stepOf, vary, holeOf, units: PLAY && units, secs: PLAY && secs, LV, thingOf, fit,  get ST() { return ST; } };
+if (location.protocol === 'file:') window.__t = { fsrs, check, chunks, parseText, classify, mergeDoc, get S() { return S; }, get SES() { return SES; }, get BYID() { return BYID; }, form, cur, get WORDS() { return WORDS; }, form, buildLearn, stepOf, vary, holeOf, units: PLAY && units, secs: PLAY && secs, LV, thingOf, fit, SET, dialog, grade, get ST() { return ST; } };
 }
