@@ -163,7 +163,10 @@ function say(text, b, rate, pitch) {
     u.onstart = () => $$('.spk').forEach(e => e.classList.add('on')); u.onend = u.onerror = () => { $$('.spk').forEach(e => e.classList.remove('on')); live.splice(0, live.length, ...live.filter(x => x !== u)); }; live.push(u); s.speak(u); };
   if (s.speaking || s.pending) { s.cancel(); setTimeout(go, 90); } else go();
 }
-const form = w => w.t.split(' / ')[0].trim();
+const full = w => w.t.split(' / ')[0].trim();
+/* 義大利文名詞不顯示定冠詞；片語（La ringrazio…）照原樣。資料本身不動，所以進度和配圖都跟原來一樣 */
+const noArt = (t, w) => w.b?.lang === 'it' && /^(m|f|n|pl)\b/.test(w.p || '') ? t.replace(/^(?:(?:il|lo|la|i|gli|le)\s+|l['’]\s*)(?=\S)/i, '') : t;
+const form = w => noArt(full(w), w);
 const sayW = (w, r) => say(form(w), w.b, r), hush = () => { tok++; if (TTS) speechSynthesis.cancel(); };
 let AC; function sfx(ok) { if (!SET().sfx) return; try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const t = AC.currentTime; const up = PLAY && ok && SES ? 2 ** (Math.min(SES.combo, 8) / 12) : 1; (ok ? [[784 * up, 0], [1175 * up, .08]] : [[220, 0], [185, .1]]).forEach(([f, d]) => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.12, t + d + .01); g.gain.exponentialRampToValueAtTime(.001, t + d + .2); o.connect(g).connect(AC.destination); o.start(t + d); o.stop(t + d + .22); }); } catch (e) {} }
 
@@ -185,7 +188,8 @@ function classify(exp, got, w) {
   return [...cats];
 }
 function check(w, raw, loose) {
-  const g = norm(raw), alts = w.t.split(' / ').map(norm); if (w.b.lang === 'ja' && w.r) alts.push(norm(w.r));
+  const g = norm(raw), alts = [...new Set(w.t.split(' / ').flatMap(t => [norm(noArt(t.trim(), w)), norm(t)]))]; // 有沒有打冠詞都算對
+  if (w.b.lang === 'ja' && w.r) alts.push(norm(w.r));
   const sq = s => loose ? s.replace(/\s/g, '') : s;
   if (alts.some(a => sq(a) === sq(g))) return { ok: true };
   if (accents(w) && alts.some(a => bare(sq(a)) === bare(sq(g)))) return { ok: true, soft: 'accent' };
@@ -211,7 +215,7 @@ addEventListener('resize', fit); document.fonts?.ready.then(fit);
 const TH = {}; if (PLAY && window.THINGS) for (const k in THINGS) THINGS[k].split(' ').forEach(m => TH[m] ??= k);
 const LIT = new Set(Object.keys(TH)); if (PLAY && window.HINTS) for (const k in HINTS) HINTS[k].split(' ').forEach(m => TH[m] ??= k); // 聯想的物件只幫忙記，不出看圖題
 const hid = t => { let h = 2166136261; for (const c of t.trim().toLowerCase()) h = Math.imul(h ^ c.codePointAt(0), 16777619) >>> 0; return h.toString(36); }; // 有些字指定了自己的圖
-const thingOf = w => { if (w._th === undefined) { w._th = ''; w._lit = false; const own = PLAY && window.OWN && OWN[hid(form(w))] || '';
+const thingOf = w => { if (w._th === undefined) { w._th = ''; w._lit = false; const own = PLAY && window.OWN && OWN[hid(full(w))] || '';
   for (const m of [w.m, w.m.replace(/（[^）]*）|\([^)]*\)/g, '')].flatMap(x => x.split(/[／/、，,;；]/))) if (TH[m.trim()] && !(m.trim() === '花' && /^v/.test(w.p || ''))) { w._th = TH[m.trim()]; w._lit = LIT.has(m.trim()); break; }
   if (own) { w._lit = own[0] === '!'; w._th = own === '-' ? '' : own.replace('!', ''); } } return w._th; }; // 前面有 ! 是圖就是這個字，- 是畫不出來就不放圖
 const img = (n, cls = '') => `<img class="th ${cls}" src="things/${n}.webp" alt="" draggable="false" onerror="this.remove()">`;
@@ -628,7 +632,7 @@ function book() {
 ${AI && noEx ? `<button class="btn y" style="width:100%;margin-top:8px" data-a="fill">Ask Claude for ${pl(noEx, 'example')}</button>` : ''}
 <input class="field" style="margin-top:8px" id="bq" type="search" placeholder="Search" aria-label="Search words" value="${esc(BQ)}"><div class="grid" id="wl"></div><div class="pg" id="pg"><button class="ic" id="pv" aria-label="Previous page">${IC.back}</button><span class="num" id="pn"></span><button class="ic" id="pf" aria-label="Next page">${IC.go}</button></div>`);
   const draw = () => { const q = bare(norm(BQ)), f = ws.filter(w => !q || bare(norm(w.t + ' ' + w.m)).includes(q)), room = innerHeight - ($('#wl').getBoundingClientRect().top + scrollY) - 96 - 64, per = Math.max(3, Math.floor((room + 8) / (PLAY ? 76 : 64))) * 2, n = Math.max(1, Math.ceil(f.length / per)); BP = cl(BP, 0, n - 1);
-    $('#wl').innerHTML = f.slice(BP * per, BP * per + per).map(w => `<button class="wt" data-a="peek" data-w="${esc(w.key)}"><b>${esc(w.t)}</b><small>${esc(w.m)}</small></button>`).join('') || `<p class="m">${q ? 'No match' : 'No words yet'}</p>`; $('#pg').hidden = n < 2; $('#pn').textContent = `${BP + 1} / ${n}`; $('#pv').disabled = !BP; $('#pf').disabled = BP >= n - 1; };
+    $('#wl').innerHTML = f.slice(BP * per, BP * per + per).map(w => `<button class="wt" data-a="peek" data-w="${esc(w.key)}"><b>${esc(form(w))}</b><small>${esc(w.m)}</small></button>`).join('') || `<p class="m">${q ? 'No match' : 'No words yet'}</p>`; $('#pg').hidden = n < 2; $('#pn').textContent = `${BP + 1} / ${n}`; $('#pv').disabled = !BP; $('#pf').disabled = BP >= n - 1; };
   draw(); $('#bq').oninput = e => { BQ = e.target.value; BP = 0; draw(); }; $('#pv').onclick = () => { BP--; draw(); }; $('#pf').onclick = () => { BP++; draw(); };
 }
 function peek(w) { const d = dialog(`${wordHTML(w).replace('data-a="say"', `data-a="sayw" data-w="${esc(w.key)}"`)}<p style="margin-top:16px"><span class="pill num">${status(w)}</span></p><div class="row" style="margin-top:24px"><button class="btn" id="pe">Edit</button><button class="btn p" id="pc">Close</button></div>`); fit(); $('#pc', d).onclick = () => d.close(); $('#pe', d).onclick = () => { d.close(); editWord(w); }; }
