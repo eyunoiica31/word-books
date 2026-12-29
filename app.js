@@ -372,7 +372,7 @@ function path() {
   const b = cur(), A = secs(b); if (!A.length) return VIEWS.book();
   const open = A.findIndex(x => !cpDone(b, x)), at = open < 0 ? A.length - 1 : open; if (!PS || PS.b !== b.id) PS = { b: b.id, i: at }; PS.i = Math.min(PS.i, A.length - 1);
   const sec = A[PS.i], done = sec.map(l => l.every(seen)), nowI = PS.i === at ? (done.includes(false) ? done.indexOf(false) : cpDone(b, sec) ? -1 : 5) : -1;
-  const due = dueList().length, peekW = l => l.slice(0, 4).map(form).map(esc).join(', ');
+  const due = dueList().length, peekW = l => { let t = ''; for (const w of l) { const n = t ? `${t}, ${form(w)}` : form(w); if (t && n.length > 25) break; t = n; } return esc(t); };
   const node = (i, title, sub, icon, cls, a) => `<button class="node c${i}${cls}${i === nowI ? ' now' : ''}${POP === i ? ' pop' : ''}" data-a="${a}" data-i="${i}"><span class="tx"><b>${title}</b><small>${sub}</small></span><span class="end-i">${icon}</span></button>`;
   show(`<header class="top"><button class="nm" data-a="go" data-v="books"><span>${esc(b.name)}</span>${IC.go}</button><p class="st num">${FLAME}<b>${streak()}</b><b>${logOf().xp || 0} XP</b></p></header>
 <div class="sec"><h1>Section ${PS.i + 1}</h1><button class="ic" data-a="sec" data-d="-1" aria-label="Previous section"${PS.i ? '' : ' disabled'}>${IC.back}</button><button class="ic" data-a="sec" data-d="1" aria-label="Next section"${PS.i < A.length - 1 ? '' : ' disabled'}>${IC.go}</button></div>
@@ -425,7 +425,7 @@ function win(s, title, big) {
 function lose(s) { sfx(false); main.innerHTML = `<div class="end won"><div class="hs lost">${`<i>${HEART}</i>`.repeat(3)}</div><h1>Out of hearts</h1><p class="m" style="margin-top:8px">${s.right} of ${s.q.length} right</p></div>`; foot('<button class="btn" data-a="go" data-v="home">Home</button><button class="btn p" data-a="boss">Try again</button>'); }
 
 /* ===== 頁面 ===== */
-const head = (t, right = '') => `<header class="top"><h1>${t}</h1>${right}</header>`;
+const head = (t, right = '') => `<header class="top"><h1${t.length > 14 ? ' class="long"' : ''}>${t}</h1>${right}</header>`;
 const show = h => { main.innerHTML = `<div class="in">${h}</div>`; };
 const pct = b => { const w = wordsOf(b); return w.length ? w.filter(seen).length / w.length * 100 : 0; };
 function home() {
@@ -457,7 +457,7 @@ function book() {
 <div class="row" style="flex-wrap:nowrap"><button class="btn p" data-a="learn">Learn</button><button class="btn" data-a="add">Add</button><button class="btn" data-a="go" data-v="import">Import</button></div>
 ${AI && noEx ? `<button class="btn y" style="width:100%;margin-top:8px" data-a="fill">Ask Claude for ${pl(noEx, 'example')}</button>` : ''}
 <input class="field" style="margin-top:8px" id="bq" type="search" placeholder="Search" aria-label="Search words" value="${esc(BQ)}"><div class="grid" id="wl"></div><div class="pg" id="pg"><button class="ic" id="pv" aria-label="Previous page">${IC.back}</button><span class="num" id="pn"></span><button class="ic" id="pf" aria-label="Next page">${IC.go}</button></div>`);
-  const draw = () => { const q = bare(norm(BQ)), f = ws.filter(w => !q || bare(norm(w.t + ' ' + w.m)).includes(q)), room = innerHeight - ($('#wl').getBoundingClientRect().top + scrollY) - 96 - 64, per = Math.max(3, Math.floor((room + 8) / 64)) * 2, n = Math.max(1, Math.ceil(f.length / per)); BP = cl(BP, 0, n - 1);
+  const draw = () => { const q = bare(norm(BQ)), f = ws.filter(w => !q || bare(norm(w.t + ' ' + w.m)).includes(q)), room = innerHeight - ($('#wl').getBoundingClientRect().top + scrollY) - 96 - 64, per = Math.max(3, Math.floor((room + 8) / (PLAY ? 76 : 64))) * 2, n = Math.max(1, Math.ceil(f.length / per)); BP = cl(BP, 0, n - 1);
     $('#wl').innerHTML = f.slice(BP * per, BP * per + per).map(w => `<button class="wt" data-a="peek" data-w="${esc(w.key)}"><b>${esc(w.t)}</b><small>${esc(w.m)}</small></button>`).join('') || `<p class="m">${q ? 'No match' : 'No words yet'}</p>`; $('#pg').hidden = n < 2; $('#pn').textContent = `${BP + 1} / ${n}`; $('#pv').disabled = !BP; $('#pf').disabled = BP >= n - 1; };
   draw(); $('#bq').oninput = e => { BQ = e.target.value; BP = 0; draw(); }; $('#pv').onclick = () => { BP--; draw(); }; $('#pf').onclick = () => { BP++; draw(); };
 }
@@ -474,7 +474,7 @@ function stats() {
 }
 function settings() {
   const s = SET(), ls = [...new Set(BOOKS.map(b => b.lang))].filter(l => LANGS[l]?.tts);
-  show(`${head('Settings', `<span class="pill">${{ ok: 'Synced', fail: 'Waiting to sync', local: 'This device only' }[SYNC]}</span>`)}<div class="card" style="padding:8px 24px"><label class="set">Daily goal<select class="field" id="sg">${[10, 20, 30, 50].map(n => `<option${s.goal === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>${PLAY ? `<label class="set">Words per lesson<select class="field" id="sl2">${[5, 10, 20, 30, 50].map(n => `<option${s.round === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}<label class="set">Speech speed<input type="range" id="sr" min=".5" max="1.2" step=".05" value="${s.rate}"></label><label class="set">Sounds<input type="checkbox" class="sw" id="sx"${s.sfx ? ' checked' : ''}></label></div>
+  show(`${head('Settings', PLAY && SYNC === 'local' ? '' : `<span class="pill">${{ ok: 'Synced', fail: 'Waiting to sync', local: 'This device only' }[SYNC]}</span>`)}<div class="card" style="padding:8px 24px"><label class="set">Daily goal<select class="field" id="sg">${[10, 20, 30, 50].map(n => `<option${s.goal === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>${PLAY ? `<label class="set">Words per lesson<select class="field" id="sl2">${[5, 10, 20, 30, 50].map(n => `<option${s.round === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}<label class="set">Speech speed<input type="range" id="sr" min=".5" max="1.2" step=".05" value="${s.rate}"></label><label class="set">Sounds<input type="checkbox" class="sw" id="sx"${s.sfx ? ' checked' : ''}></label></div>
 <div class="card" style="padding:8px 24px;margin-top:16px">${ls.map(l => { const vs = vFor(l), c = s.voices[l]; return `<label class="set">${LANGS[l].n}<select class="field" data-v="${l}">${vs.length ? vs.map(v => `<option${v.name === c ? ' selected' : ''}>${esc(v.name)}</option>`).join('') : `<option>${voices.length ? 'No voice' : 'System default'}</option>`}</select></label>`; }).join('')}</div><p class="c" style="margin-top:8px"><button class="link" data-a="help">No sound?</button></p>${SITE ? `<div class="row" style="margin-top:8px">${fileBtn('', 'Open a file')}<button class="btn" data-a="backup">Save a backup</button></div>` : ''}`);
   if ($('#sl2')) $('#sl2').onchange = e => { setSet({ round: +e.target.value }); PS = null; };
   const sr = $('#sr'), fill = () => { const k = (sr.value - sr.min) / (sr.max - sr.min); sr.style.setProperty('--v', `calc(${k * 100}% + ${13 - k * 26}px)`); }; sr.oninput = fill; fill();
