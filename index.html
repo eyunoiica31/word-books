@@ -5,12 +5,12 @@
 <title>My Word Books</title>
 <meta name="description" content="A spaced-repetition word trainer. Bring your own word lists.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#8fb0ce">
+<meta name="theme-color" content="#b3d1f3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Word Books">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png?v=4">
-<link rel="apple-touch-icon" href="icon-180.png?v=4">
+<link rel="icon" href="icon-192.png?v=5">
+<link rel="apple-touch-icon" href="icon-180.png?v=5">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&family=Noto+Sans+TC:wght@400;500;700&display=swap">
 <style>
@@ -200,37 +200,57 @@ body.pm{--glass:linear-gradient(180deg,rgb(255 255 255/.18),rgb(255 255 255/.44)
 .pm .book{grid-template-columns:1fr;justify-items:center;align-content:center;gap:0;min-height:72px;text-align:center}.pm .book .bar{display:none}.pm .book b{max-width:100%}.pm .book span{font-size:var(--f1);text-align:center}
 .pm .wt,.pm .tiles>div,.pm .fb,.pm .lk{text-align:center}.pm .fb .hd,.pm .fb .diff{justify-content:center}.pm .inp{text-align:center}
 .pm .lk{grid-template-columns:24px 1fr 24px;padding:10px 16px}.pm .lk b,.pm .lk span{grid-column:2}.pm .lk svg{grid-column:3}
-/* 液態玻璃：透出後面的顏色，邊緣一圈折射亮線，下緣聚一道光 */
-body.pm{
---edge:inset 1.5px 1.5px 1px -.5px rgb(255 255 255/.95),inset -1.5px -1.5px 1px -.5px rgb(255 255 255/.8),inset 0 0 0 .75px rgb(255 255 255/.35);
---lens:inset 5px 6px 10px -6px rgb(255 255 255/.85),inset -5px -7px 12px -6px rgb(255 255 255/.7),inset 0 0 18px rgb(120 175 240/.22);
---drop:0 0 0 .5px rgb(10 27 69/.12),0 2px 5px -2px rgb(10 27 69/.18),0 14px 24px -14px rgb(10 27 69/.5);
---clear:linear-gradient(145deg,rgb(255 255 255/.42),rgb(255 255 255/.1) 42%,rgb(255 255 255/.16) 62%,rgb(255 255 255/.4));
---blue:radial-gradient(70% 70% at 50% 118%,rgb(150 225 255/.95),transparent 75%),linear-gradient(145deg,rgb(96 158 255/.9),rgb(30 88 232/.84) 45%,rgb(38 104 245/.86));
---bend:blur(9px) saturate(130%) brightness(1.06);
---dent:inset 0 2px 5px rgb(10 27 69/.2),inset 0 -1px 0 rgb(255 255 255/.75),inset 0 0 0 .75px rgb(255 255 255/.4)}
-.pm :is(.btn,.top .ic,.prog .ic,.pg .ic,.sec .ic,.opt,.book,.wt,.tile,.node,.slot,.seg,.tiles>div,.keys button,.tabs,.play,.ic.spk)::after{display:none!important}
-.pm :is(.btn:not(.p),.opt,.book,.wt,.tile,.tiles>div,.keys button,.pg .ic),.pm :is(.top,.prog,.sec) .ic:not(.spk){background:var(--clear);box-shadow:var(--edge),var(--lens),var(--drop);-webkit-backdrop-filter:var(--bend);backdrop-filter:var(--bend)}
-.pm .btn.p{background:var(--blue);box-shadow:var(--edge),inset 0 8px 10px -8px rgb(255 255 255/.8),0 0 0 .5px rgb(9 40 140/.35),0 14px 24px -12px rgb(30 88 232/.8);-webkit-backdrop-filter:var(--bend);backdrop-filter:var(--bend)}
-.pm :is(.seg,.slot,.inp,textarea.field,.f .field,input.field){background:rgb(255 255 255/.2);box-shadow:var(--dent);border:0}
-.pm .tabs.tabs{background:linear-gradient(180deg,rgb(255 255 255/.6),rgb(236 244 253/.66));box-shadow:var(--edge),var(--lens),0 0 0 .5px rgb(10 27 69/.14),0 18px 32px -14px rgb(3 25 91/.6);-webkit-backdrop-filter:blur(10px) saturate(190%) brightness(1.2);backdrop-filter:blur(10px) saturate(190%) brightness(1.2)}
-.pm .tabs a.on,.pm .seg button[aria-pressed=true]{background:linear-gradient(145deg,rgb(255 255 255/.85),rgb(255 255 255/.45) 50%,rgb(255 255 255/.8));box-shadow:var(--edge),0 0 0 .5px rgb(10 27 69/.1),0 6px 12px -6px rgb(10 27 69/.45)}
-.pm .prog .bar{background:rgb(255 255 255/.28);box-shadow:var(--dent)}.pm .prog .bar i{background:linear-gradient(180deg,#8cc4ff,#2f6df0);box-shadow:inset 0 1px 1px rgb(255 255 255/.8)}
-.pm .opt.sel,.pm .tile.sel{color:#fff;background:var(--blue)}
-.pm :is(.opt,.tile,.slot,.inp).ok{background:radial-gradient(70% 70% at 50% 118%,rgb(255 255 255/.8),transparent 75%),linear-gradient(145deg,rgb(140 208 255/.85),rgb(104 184 255/.75));box-shadow:var(--edge),var(--lens),0 12px 22px -12px rgb(40 130 235/.8)}
-.pm :is(.opt,.tile,.slot,.inp).no{background:radial-gradient(70% 70% at 50% 118%,rgb(255 255 255/.75),transparent 75%),linear-gradient(145deg,rgb(250 190 180/.88),rgb(240 165 155/.78));box-shadow:var(--edge),var(--lens),0 12px 22px -12px rgb(200 100 90/.7)}
-.pm .ic.spk,.pm .play{background:radial-gradient(60% 42% at 50% 104%,rgb(225 250 255/.95),transparent),radial-gradient(circle at 50% 45%,rgb(50 160 255/.92) 20%,rgb(120 205 255/.7) 78%,rgb(215 242 255/.75));box-shadow:var(--edge),inset 6px 8px 12px -7px #fff,inset -5px -7px 12px -6px rgb(255 255 255/.9),0 0 0 .5px rgb(10 80 160/.25),0 16px 28px -12px rgb(27 120 230/.8);-webkit-backdrop-filter:var(--bend);backdrop-filter:var(--bend)}
-.pm .card:not(#ex>.card):not(.dlg .card){background:var(--clear);box-shadow:var(--edge),var(--lens),var(--drop);-webkit-backdrop-filter:var(--bend);backdrop-filter:var(--bend)}.pm .card::after{display:none!important}
+/* Forma 式元件，全部自己寫。底是單色，浮起來的有左上亮、右下暗，壓下去的相反 */
+body.pm{--bg:#b3d1f3;--sky:var(--bg);background:var(--bg);--mute:#30466f;
+--edge:inset 1.5px 1.5px 1px -.5px rgb(255 255 255/.95),inset -1.5px -1.5px 1px -.5px rgb(255 255 255/.7);
+--chic:linear-gradient(180deg,#fafdff,#e3eefb);
+--chic-s:inset 0 1px 0 #fff,inset 0 -1px 1px rgb(60 105 170/.18),0 1px 2px rgb(20 55 120/.22),0 6px 12px -5px rgb(20 55 120/.42);
+--up:-7px -7px 16px rgb(255 255 255/.6),8px 9px 20px rgb(52 98 165/.34),inset 1px 1px 0 rgb(255 255 255/.65),inset -1px -1px 0 rgb(60 105 170/.1);
+--dent:inset 3px 4px 8px rgb(42 88 155/.42),inset -2px -2px 5px rgb(255 255 255/.7),1px 1px 0 rgb(255 255 255/.5);
+--blue:linear-gradient(120deg,#5b9bff,#2b69f0 48%,#1c49cc);
+--groove:linear-gradient(rgb(42 88 155/.38) 0 1px,rgb(255 255 255/.75) 1px 2px)}
+.pm :is(.btn,.top .ic,.prog .ic,.pg .ic,.sec .ic,.opt,.book,.wt,.tile,.node,.slot,.seg,.tiles>div,.keys button,.tabs,.play,.ic.spk)::after,.pm .card::after{display:none!important}
+/* Button、Chip、Badge：霧面膠囊 */
+.pm :is(.btn:not(.p),.opt,.wt,.tile,.keys button,.pg .ic,.pill),.pm :is(.top,.prog,.sec) .ic:not(.spk),.pm .st>b,.pm .top .nm{background:var(--chic);box-shadow:var(--chic-s);-webkit-backdrop-filter:none;backdrop-filter:none}
+.pm .top .nm{padding:0 8px 0 16px;border-radius:22px;max-width:none;flex:0 1 auto;gap:0}.pm .top:has(.nm){gap:8px}
+.pm .st{gap:4px;flex:none}.pm .st svg{margin-right:-2px}.pm .st>b,.pm .st b+b{margin:0;padding:0 12px;min-height:32px;line-height:32px;border-radius:16px;font-size:var(--f1)}
+/* Call to Action：斜面 */
+.pm .btn.p,.pm .opt.sel,.pm .tile.sel{color:#fff;background:var(--blue);box-shadow:inset 3px 4px 6px -2px rgb(255 255 255/.6),inset -4px -5px 8px -2px rgb(6 24 105/.6),inset 0 0 0 1px rgb(14 48 160/.35),0 8px 16px -8px rgb(20 60 190/.75)}
+.pm .btn.p:disabled{opacity:.45}
+.pm .ic.spk,.pm .play{color:#fff;background:var(--blue);box-shadow:inset 5px 6px 10px -3px rgb(255 255 255/.65),inset -6px -8px 14px -3px rgb(6 24 105/.6),0 0 0 6px var(--bg),var(--up)}
+/* Card：和底同色，浮出來；列與列之間一道刻痕 */
+.pm .card:not(#ex>.card):not(.dlg .card),.pm .tiles>div{background:var(--bg);box-shadow:var(--up);-webkit-backdrop-filter:none;backdrop-filter:none}
+.pm .set+.set{background:var(--groove) 0 0/100% 2px no-repeat}
+/* Pill Nav：凹槽裡一顆浮起的膠囊 */
+.pm .tabs.tabs,.pm .seg{background:#a3c5ec;box-shadow:var(--dent);-webkit-backdrop-filter:none;backdrop-filter:none}
+.pm .tabs.tabs{box-shadow:var(--dent),0 0 0 4px var(--bg),0 10px 22px 2px rgb(20 55 120/.45)}
+.pm .tabs a.on,.pm .seg button[aria-pressed=true]{background:var(--chic);box-shadow:var(--chic-s)}
+.pm :is(.slot,.inp,textarea.field,.f .field,input.field){background:#a9caef;box-shadow:var(--dent);border:0}.pm input.field::placeholder{color:var(--mute);opacity:1}
+/* Link Strip：只有字，選到的變深 */
+.pm .seg:has([data-tab]){background:none;box-shadow:none;margin:24px 0 16px;padding:0}.pm .seg [data-tab]{font-weight:500}.pm .seg [data-tab][aria-pressed=true]{background:none;box-shadow:none;font-weight:700}
+/* Nav List：現在這本浮起來，其他只有字 */
+.pm .book{background:none;box-shadow:none;border-radius:36px}.pm .book.on{background:var(--chic);box-shadow:var(--chic-s)}
+/* Ruler：進度用刻度尺，走過的刻度變藍 */
+.pm :is(.prog,.bars) .bar{--t:rgb(42 88 155/.5);position:relative;height:20px;border-radius:0;overflow:hidden;box-shadow:none;background:repeating-linear-gradient(90deg,var(--t) 0 2px,transparent 2px 40px) 0 0/100% 100% no-repeat,repeating-linear-gradient(90deg,var(--t) 0 2px,transparent 2px 8px) 0 100%/100% 10px no-repeat}
+.pm :is(.prog,.bars) .bar i{height:100%;border-radius:0;box-shadow:none;background:repeating-linear-gradient(90deg,#1747cf 0 3px,var(--bg) 3px 40px) 0 0/100% 10px no-repeat,repeating-linear-gradient(90deg,#1747cf 0 3px,var(--bg) 3px 8px) 0 100%/100% 10px no-repeat}
+/* Scrollbar：滑桿、捲軸都是凹槽加浮起的把手 */
+.pm input[type=range]::-webkit-slider-runnable-track{height:12px;border-radius:9px;background:linear-gradient(90deg,#6aa8ff,#1c55e0) 0 0/var(--v,50%) 100% no-repeat,#a3c5ec;box-shadow:var(--dent)}
+.pm input[type=range]::-moz-range-track{height:12px;border-radius:9px;background:linear-gradient(90deg,#6aa8ff,#1c55e0) 0 0/var(--v,50%) 100% no-repeat,#a3c5ec;box-shadow:var(--dent)}
+.pm input[type=range]::-webkit-slider-thumb{margin-top:-7px;background:var(--chic);box-shadow:var(--chic-s)}
+.pm .sw{background:#94b8e2;box-shadow:var(--dent)}.pm .sw:checked{background:linear-gradient(90deg,#4f93ff,#1c55e0)}
+.pm ::-webkit-scrollbar{width:12px}.pm ::-webkit-scrollbar-track{background:#a3c5ec;box-shadow:var(--dent)}.pm ::-webkit-scrollbar-thumb{border-radius:9px;background:var(--chic);box-shadow:var(--chic-s)}
+.pm .dlg{background:var(--bg)}.pm .dlg p:has(>.pill){text-align:center}.pm .fb{background:#e6f1fd}
+.pm :is(.opt,.tile,.slot,.inp).ok{background:linear-gradient(180deg,#8fc8ff,#6db2fb);box-shadow:var(--chic-s)}
+.pm :is(.opt,.tile,.slot,.inp).no{background:linear-gradient(180deg,#fbccd0,#f2aab2);box-shadow:var(--chic-s)}
 /* 關卡是一疊有色玻璃，看得到下面那一層的邊 */
 .c0{--g:rgb(222 241 255/.55)}.c1{--g:rgb(160 212 255/.6)}.c2{--g:rgb(100 176 255/.66)}.c3{--g:rgb(36 98 240/.78)}.c4{--g:rgb(14 52 190/.82)}.c5{--g:rgb(5 28 100/.86)}
 .pm :is(.c0,.c1,.c2,.c3,.c4,.c5){background:radial-gradient(60% 46% at 50% 108%,rgb(200 235 255/var(--hi,.6)),transparent),linear-gradient(145deg,rgb(255 255 255/.42),transparent 32%,transparent 70%,rgb(255 255 255/.2)),var(--g);-webkit-backdrop-filter:blur(5px) saturate(160%);backdrop-filter:blur(5px) saturate(160%)}.pm :is(.c3,.c4,.c5){--hi:.32}
 .pm .node{box-shadow:var(--edge),inset 6px 9px 14px -9px rgb(255 255 255/.9),inset -6px -9px 16px -9px rgb(255 255 255/.6),0 0 0 .5px rgb(3 25 91/.16),0 -8px 18px -12px rgb(3 25 91/.4)}
 .pm :is(.node:last-child,.gem){box-shadow:var(--edge),inset 6px 9px 14px -9px rgb(255 255 255/.75),inset -6px -9px 16px -9px rgb(160 210 255/.6),0 20px 32px -18px rgb(3 25 91/.7)}
 .pm .node.now .end-i{background:linear-gradient(145deg,#fff,rgb(255 255 255/.72));box-shadow:var(--edge),0 8px 16px -8px rgb(3 25 91/.5)}
-/* 按下去：玻璃被壓扁一點再彈回來 */
+/* 按下去：壓扁一點再彈回來 */
 .pm :is(.btn,.opt,.book,.wt,.tile,.ic,.play,.keys button){transition:transform .45s cubic-bezier(.25,1.9,.45,1),filter .15s}
 .pm :is(.btn,.opt,.book,.wt,.tile,.ic,.play,.keys button):active:not(:disabled){transform:scale(1.03,.94);filter:brightness(1.08);transition-duration:.09s}
-@media(prefers-reduced-transparency:reduce){body.pm{--clear:rgb(240 246 252/.96)}.pm .tabs.tabs{background:#e6eef7}}
 /* 立體物 */
 .th{display:block;width:64px;height:64px;object-fit:contain;filter:drop-shadow(0 10px 8px rgb(10 27 69/.28));user-select:none;-webkit-user-drag:none}
 .th.big{width:136px;height:136px;margin:0 auto 16px;animation:pop .45s}.pm .word+.under{display:grid;justify-items:center}

@@ -449,18 +449,18 @@ function home() {
 <div class="card hero" data-a="learn"><div class="h"><h3>${esc(b.name)}</h3><button class="btn sm" data-a="go" data-v="books">Switch</button></div><p class="big"><b class="num">${n}</b><span class="num m">/ ${ws.length}</span></p><div class="bar"><i style="width:${pct(b)}%"></i></div>${b.exam && p.d >= 0 ? `<p class="num s" style="margin-top:16px">${pl(p.d, 'day')} to exam</p>` : ''}</div>
 <div class="steps" style="margin-top:24px">${st.map(([a, t, k, done], i) => `<button class="step${done ? ' done' : i === now ? ' now' : ''}" data-a="${a}"><span class="nd">${done ? IC.ok : IC[{ learn: 'plus', test: 'spk' }[a] || 'again']}</span><b>${t}</b>${k ? `<span class="pill num">${k}</span>` : ''}${IC.go}</button>`).join('')}</div>`);
 }
-const bookRow = (attr, name, ws) => { const k = ws.filter(seen).length; return `<button class="book" ${attr}><b>${esc(name)}</b><div class="bar"><i style="width:${ws.length ? k / ws.length * 100 : 0}%"></i></div><span class="num m">${k} / ${ws.length}</span></button>`; };
+const bookRow = (attr, name, ws, on) => { const k = ws.filter(seen).length; return `<button class="book${on ? ' on' : ''}" ${attr}><b>${esc(name)}</b><div class="bar"><i style="width:${ws.length ? k / ws.length * 100 : 0}%"></i></div><span class="num m">${k} / ${ws.length}</span></button>`; };
 const langName = l => l === 'none' ? 'Other' : LANGS[l].n;
 const langKey = b => LANGS[b.lang] ? b.lang : 'none';
 /* 第一層是語言，第二層才是單字本 */
 let LG = null;
 function books() {
   const ls = [...new Set(BOOKS.map(langKey))];
-  show(`${head('Books', `<button class="ic" data-a="go" data-v="import" aria-label="Add words">${IC.plus}</button>`)}<div class="books">${ls.map(l => bookRow(`data-a="lang" data-l="${l}"`, langName(l), WORDS.filter(w => langKey(w.b) === l))).join('')}</div>`);
+  show(`${head('Books', `<button class="ic" data-a="go" data-v="import" aria-label="Add words">${IC.plus}</button>`)}<div class="books">${ls.map(l => bookRow(`data-a="lang" data-l="${l}"`, langName(l), WORDS.filter(w => langKey(w.b) === l), !cur() || l === langKey(cur()))).join('')}</div>`);
 }
 function lang() {
   if (LG === null) LG = cur() ? langKey(cur()) : 'none'; const bs = BOOKS.filter(b => langKey(b) === LG); if (!bs.length) return go('books');
-  show(`${head(langName(LG), `<div class="row" style="flex-wrap:nowrap"><button class="ic" data-a="go" data-v="import" aria-label="Add words">${IC.plus}</button><button class="ic" data-a="go" data-v="books" aria-label="Back to languages">${IC.x}</button></div>`)}<div class="books">${bs.map(b => bookRow(`data-a="open" data-b="${esc(b.id)}"`, b.name, wordsOf(b))).join('')}</div>`);
+  show(`${head(langName(LG), `<div class="row" style="flex-wrap:nowrap"><button class="ic" data-a="go" data-v="import" aria-label="Add words">${IC.plus}</button><button class="ic" data-a="go" data-v="books" aria-label="Back to languages">${IC.x}</button></div>`)}<div class="books">${bs.map(b => bookRow(`data-a="open" data-b="${esc(b.id)}"`, b.name, wordsOf(b), b === cur())).join('')}</div>`);
 }
 let BQ = '', BP = 0;
 function book() {
