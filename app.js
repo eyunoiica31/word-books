@@ -41,7 +41,9 @@ const L = b => LANGS[b.lang] || LANGS.none;
 /* ===== 資料 =====
    S.meta 設定與每日紀錄；S.books[id] 單字本；S.prog[id].c[字id] 記憶進度
    雲端：data/users/<自己>/ 底下，meta、book-<id>、prog-<id> 各一份 */
-const KEY = 'wordbooks-v1';
+/* 闖關玩法。index.html 先設 window.PLAY = true 才會打開；試玩版（PLAY = 'trial'）的進度另外存 */
+const PLAY = !!window.PLAY; if (PLAY) document.body.classList.add('pm');
+const KEY = window.PLAY === 'trial' ? 'wordbooks-play' : 'wordbooks-v1';
 const blank = () => ({ meta: { ts: 0, set: {}, days: {}, log: {}, err: {} }, books: {}, prog: {} });
 let S = blank();
 try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.meta) S = Object.assign(blank(), o); } catch (e) {}
@@ -77,7 +79,7 @@ const newer = (a, b) => !a ? b : !b ? a : (b.ts || 0) > (a.ts || 0) ? b : a;
 function mergeDoc(k, v) {
   if (k === 'meta') { const a = S.meta, n = clone(newer(a, v)); n.days = { ...a.days, ...v.days }; n.log = clone(a.log || {}); for (const d in v.log || {}) { n.log[d] = n.log[d] || {}; for (const x in v.log[d]) n.log[d][x] = Math.max(n.log[d][x] || 0, v.log[d][x]); } n.err = { ...a.err }; for (const x in v.err || {}) n.err[x] = Math.max(n.err[x] || 0, v.err[x]); S.meta = n; }
   else if (k.startsWith('book-')) { const id = k.slice(5); S.books[id] = clone(newer(S.books[id], v)); }
-  else if (k.startsWith('prog-')) { const id = k.slice(5), p = S.prog[id] = S.prog[id] || { c: {} }; for (const w in v.c || {}) if (!p.c[w] || v.c[w].l > p.c[w].l) p.c[w] = clone(v.c[w]); }
+  else if (k.startsWith('prog-')) { const id = k.slice(5), p = S.prog[id] = S.prog[id] || { c: {} }; for (const w in v.c || {}) if (!p.c[w] || v.c[w].l > p.c[w].l) p.c[w] = clone(v.c[w]); if (v.cp) p.cp = { ...p.cp, ...v.cp }; }
 }
 /* 備份檔：單字本加進度，存成一個 JSON。網站版沒有雲端，換裝置就靠它 */
 const SITE = !window.claude;
@@ -162,7 +164,7 @@ function say(text, b, rate) {
 }
 const form = w => w.t.split(' / ')[0].trim();
 const sayW = (w, r) => say(form(w), w.b, r), hush = () => { tok++; if (TTS) speechSynthesis.cancel(); };
-let AC; function sfx(ok) { if (!SET().sfx) return; try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const t = AC.currentTime; (ok ? [[784, 0], [1175, .08]] : [[220, 0], [185, .1]]).forEach(([f, d]) => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.12, t + d + .01); g.gain.exponentialRampToValueAtTime(.001, t + d + .2); o.connect(g).connect(AC.destination); o.start(t + d); o.stop(t + d + .22); }); } catch (e) {} }
+let AC; function sfx(ok) { if (!SET().sfx) return; try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const t = AC.currentTime; const up = PLAY && ok && SES ? 2 ** (Math.min(SES.combo, 8) / 12) : 1; (ok ? [[784 * up, 0], [1175 * up, .08]] : [[220, 0], [185, .1]]).forEach(([f, d]) => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.12, t + d + .01); g.gain.exponentialRampToValueAtTime(.001, t + d + .2); o.connect(g).connect(AC.destination); o.start(t + d); o.stop(t + d + .22); }); } catch (e) {} }
 
 /* ===== 對答案 ===== */
 const pl = (n, w) => `${n} ${w}${+n === 1 ? '' : 's'}`;
@@ -263,6 +265,11 @@ const EX = {
       else { miss.add(a.dataset.w).add(b.dataset.w); sfx(false); [a, b].forEach(e => { e.classList.add('no'); setTimeout(() => e.classList.remove('no'), 450); }); }
     });
   },
+  /* 闖關玩法：一次先看幾個新字，點了會唸 */
+  look(w, el, done, grp) {
+    el.innerHTML = `<p class="q">${pl(grp.length, 'new word')}</p><div class="look n${grp.length}">${grp.map((x, i) => `<button class="lk" data-a="sayw" data-w="${esc(x.key)}" style="animation-delay:${i * 60}ms"><b>${esc(form(x))}</b><span>${esc(x.m)}</span>${canHear(x.b) ? IC.spk : ''}</button>`).join('')}</div>`;
+    foot('<button class="btn p" id="nx">Got it</button>'); $('#nx').onclick = () => done(null);
+  },
   redo(w, el, done) { el.innerHTML = `<div class="end"><p class="n num">${SES.missed.size}</p><h3>${SES.missed.size === 1 ? 'word' : 'words'} to practise again</h3></div>`; foot('<button class="btn p" id="nx">Start</button>'); $('#nx').onclick = () => done(null); }
 };
 /* 這題現在能不能出；不能就換一種 */
@@ -284,9 +291,9 @@ function buildLearn(ws, quick) {
 function start(kind, q, end) { SC = null; noAudio = false; SES = { kind, tried: new Set(), fin: new Set(), last: '', q, i: 0, end, missed: new Set(), r2bad: new Set(), graded: new Set(), right: 0, n: 0, combo: 0 }; document.body.classList.add('imm'); main.innerHTML = `<div class="prog"><button class="ic" data-a="quit" aria-label="Quit">${IC.x}</button><div class="bar"><i style="width:0"></i></div><span class="cb num"></span></div><div id="ex"></div>`; item(); }
 function item() {
   const s = SES; if (!s) return; closeFb();
-  if (s.i >= s.q.length && s.kind === 'learn' && !s.r2 && s.missed.size) { s.r2 = true; s.q.push({ t: 'redo' }, ...drill([...s.missed].map(k => BYID[k]).filter(Boolean), { r2: true })); }
+  if (s.i >= s.q.length && s.kind === 'learn' && !s.r2 && s.missed.size) { s.r2 = true; const ms = [...s.missed].map(k => BYID[k]).filter(Boolean); s.q.push({ t: 'redo' }, ...(PLAY ? ms.flatMap(w => [{ t: 'intro', w, r2: true }]).concat(shuffle(ms).map(w => ({ t: 'type', w, r2: true }))) : drill(ms, { r2: true }))); }
   if (s.i >= s.q.length) { SES = null; foot(''); s.end(s); return; }
-  const it = s.q[s.i], el = $('#ex'); if (it.w) { it.t = usable(it.t, it.w); if (it.t === s.last && ALT[it.t] && s.kind !== 'test') it.t = ALT[it.t].map(t => usable(t, it.w)).find(t => t !== s.last) || it.t; } s.last = it.t; s.cur = it;
+  const it = s.q[s.i], el = $('#ex'); if (it.w) { it.t = usable(it.t, it.w); if (it.t === s.last && ALT[it.t] && s.kind !== 'test' && !(PLAY && it.t === 'look')) it.t = ALT[it.t].map(t => usable(t, it.w)).find(t => t !== s.last) || it.t; } s.last = it.t; s.cur = it;
   $('.prog i').style.width = s.i / s.q.length * 100 + '%'; el.innerHTML = ''; el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); scrollTo(0, 0);
   let once = false; EX[it.t](it.w, el, (ok, o) => { if (once || SES !== s) return; once = true; after(it, ok, o || {}); }, it.grp); fit();
 }
@@ -296,7 +303,7 @@ function after(it, ok, o) {
   sfx(ok); const w = it.w; if (o.said) say(o.said, w.b); else sayW(w);
   const settle = fine => {
     if (o.r?.cats && !fine) o.r.cats.forEach(c => S.meta.err[c] = (S.meta.err[c] || 0) + 1); if (o.r?.soft) S.meta.err.accent = (S.meta.err.accent || 0) + 1;
-    s.combo = fine ? s.combo + 1 : 0; $('.cb').textContent = s.combo > 2 ? `${s.combo} in a row` : '';
+    s.combo = fine ? s.combo + 1 : 0; $('.cb').textContent = !PLAY && s.combo > 2 ? `${s.combo} in a row` : ''; if (PLAY && scored(s, fine, it)) return;
     if (!it.retry && !it.r2) { s.n++; if (fine) s.right++; }
     if (s.kind === 'learn') {
       s.tried.add(w.key);
@@ -308,8 +315,8 @@ function after(it, ok, o) {
     }
     save(); next();
   };
-  foot(''); const f = $('#fb'); f.className = 'fb ' + (ok ? 'ok' : 'no'); f.setAttribute('role', 'status');
-  f.innerHTML = `<div><b class="hd"><i>${ok ? IC.ok : IC.x}</i>${ok ? (o.r?.soft ? 'Right, but check the accent' : ['Correct', 'Nice', 'Well done'][Math.random() * 3 | 0]) : 'Correct answer'}</b><p class="a"><b>${esc(form(w))}</b>　${esc(w.m)}</p>${o.chose ? `<p style="margin-top:8px">You picked　${esc(form(o.chose))}　${esc(o.chose.m)}</p>` : ''}${!ok && o.r?.ops ? diffHTML(o.r.ops) : ''}${!ok ? (o.r?.cats || []).map(c => `<span class="pill">${CATS[c]}</span>`).join('') : ''}${!ok && it.t !== 'gap' ? exHTML(w) : ''}${!ok ? askHTML() : ''}<div class="row">${!ok && o.typed ? '<button class="btn" id="fine">I was right</button>' : ''}<button class="btn p" id="nx">Continue</button></div></div>`;
+  if (PLAY) react(ok); foot(''); const f = $('#fb'); f.className = 'fb ' + (ok ? 'ok' : 'no'); f.setAttribute('role', 'status');
+  f.innerHTML = `<div><b class="hd"><i>${ok ? IC.ok : IC.x}</i>${ok ? (o.r?.soft ? 'Right, but check the accent' : PLAY && s.combo > 1 ? `${s.combo + 1} in a row` : ['Correct', 'Nice', 'Well done'][Math.random() * 3 | 0]) : 'Correct answer'}</b><p class="a"><b>${esc(form(w))}</b>　${esc(w.m)}</p>${o.chose ? `<p style="margin-top:8px">You picked　${esc(form(o.chose))}　${esc(o.chose.m)}</p>` : ''}${!ok && o.r?.ops ? diffHTML(o.r.ops) : ''}${!ok ? (o.r?.cats || []).map(c => `<span class="pill">${CATS[c]}</span>`).join('') : ''}${!ok && it.t !== 'gap' ? exHTML(w) : ''}${!ok ? askHTML() : ''}<div class="row">${!ok && o.typed ? '<button class="btn" id="fine">I was right</button>' : ''}<button class="btn p" id="nx">Continue</button></div></div>`;
   $('#nx').onclick = () => settle(ok); if ($('#fine')) $('#fine').onclick = () => settle(true); setTimeout(() => $('#nx')?.focus({ preventScroll: true }), 60);
 }
 const closeFb = () => { const f = $('#fb'); f.className = ''; f.innerHTML = ''; };
@@ -325,6 +332,7 @@ function learn() {
 }
 function learnGo() { const b = cur(), un = unseen(b); if (!un.length) return go('home'); foot(''); b.mode === 'quick' ? screen(b, un) : startLearn(b, un.slice(0, SET().round)); }
 function startLearn(b, ws, known = 0) {
+  if (PLAY) return playLearn(b, ws, -1);
   start('learn', buildLearn(ws, b.mode === 'quick'), s => { const good = ws.filter(w => !s.missed.has(w.key)).length, left = wordsOf(b).filter(w => !seen(w)).length; log('learn'); save();
     endPage(good, `of ${ws.length} right first time`, [s.missed.size && `${s.missed.size} to review`, known && `${known} already known`], (left ? `<button class="btn p" data-a="more">Learn ${Math.min(SET().round, left)} more</button>` : '') + homeBtn); });
 }
@@ -344,17 +352,84 @@ const dueList = () => WORDS.filter(isDue).sort((a, b) => card(a).u - card(b).u);
 function review(early) {
   let ws = dueList().slice(0, 20); if (early) ws = WORDS.filter(seen).sort((a, b) => rec(a) - rec(b)).slice(0, 10); if (!ws.length) { toast('Nothing to review now'); return go('home'); }
   const easy = ['gap', 'tiles', 'type', 'hear'], hard = ['type', 'dict', 'gap', 'dict'];
-  start('review', spread(ws.map((w, i) => ({ t: (card(w).s < 4 ? easy : hard)[i % 4], w }))), s => { const left = dueList().filter(w => !s.graded.has(w.key)).length; save(); endPage(s.right, `of ${s.n} remembered`, [s.missed.size && `${s.missed.size} forgotten`], (left ? `<button class="btn p" data-a="review">Review ${Math.min(20, left)} more</button>` : '') + homeBtn); });
+  start('review', spread(ws.map((w, i) => ({ t: (card(w).s < 4 ? easy : hard)[i % 4], w }))), s => { const left = dueList().filter(w => !s.graded.has(w.key)).length; save(); if (PLAY) return win(s, 'Review done'); endPage(s.right, `of ${s.n} remembered`, [s.missed.size && `${s.missed.size} forgotten`], (left ? `<button class="btn p" data-a="review">Review ${Math.min(20, left)} more</button>` : '') + homeBtn); });
 }
 const rec = w => { const c = card(w); return recall(c.s, Math.max(0, (Date.now() - c.l) / DAY)); };
 /* 聽寫測驗：只考學過的字 */
-function dictTest(b) { b = b || cur(); let ws = wordsOf(b).filter(seen); if (ws.length < 5) { toast('Learn 5 words first'); return go('home'); } ws = shuffle(ws).slice(0, 10); const res = []; start('test', ws.map(w => ({ t: 'dict', w })), s => { log('dict'); save(); endPage(s.right, `of ${s.n} spelled right`, [...s.missed].map(k => esc(form(BYID[k]))), '<button class="btn p" data-a="test">Try again</button>' + homeBtn); }); }
+function dictTest(b) { b = b || cur(); let ws = wordsOf(b).filter(seen); if (ws.length < 5) { toast('Learn 5 words first'); return go('home'); } ws = shuffle(ws).slice(0, 10); const res = []; start('test', ws.map(w => ({ t: 'dict', w })), s => { log('dict'); save(); if (PLAY) return win(s, 'Dictation done'); endPage(s.right, `of ${s.n} spelled right`, [...s.missed].map(k => esc(form(BYID[k]))), '<button class="btn p" data-a="test">Try again</button>' + homeBtn); }); }
+
+/* ===== 闖關玩法 ===== */
+const SEC = 5; let PS = null, POP = -1;
+const lessons = b => { const ws = wordsOf(b), n = SET().round, out = []; for (let i = 0; i < ws.length; i += n) out.push(ws.slice(i, i + n)); if (out.length > 1 && out[out.length - 1].length < 4) { const l = out.pop(); out[out.length - 1].push(...l); } return out; };
+const cpKey = sec => sec[sec.length - 1].at(-1).id;
+const cpDone = (b, sec) => !!S.prog[b.id]?.cp?.[cpKey(sec)];
+const HEART = '<svg viewBox="0 0 24 24"><path d="M12 20S3.600 15 3.600 9.200C3.600 6.500 5.700 4.600 8 4.600c1.700 0 3.200 1 4 2.500.8-1.500 2.300-2.500 4-2.500 2.300 0 4.400 1.900 4.400 4.600C20.400 15 12 20 12 20Z" fill="currentColor"/></svg>';
+const PLAYI = '<svg viewBox="0 0 24 24"><path d="M8 5.500v13l10.500-6.500Z" fill="currentColor"/></svg>';
+const CROWN = '<svg viewBox="0 0 24 24"><path d="M4 8.200 7.900 11.600 12 5.400l4.100 6.200L20 8.200l-1.500 10H5.500Z" fill="currentColor"/></svg>';
+const FLAME = '<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M13.500 2.500c.5 3.300-1 4.900-2.500 6.600-.6.700-1.200 1.400-1.700 2.200-.5-.5-.8-1.200-.9-2.100C6.300 11 5 13 5 15.200 5 19 8.100 21.800 12 21.800s7-2.800 7-6.700c0-4.900-3.900-7-5.500-12.600ZM12 19.800c-1.700 0-2.900-1.100-2.900-2.700 0-1.700 1.500-2.500 2.700-4.300 1.500 1.300 3.100 2.500 3.100 4.300 0 1.600-1.200 2.700-2.900 2.700Z" fill="currentColor" stroke="none"/></svg>';
+function secs(b) { const L = lessons(b), out = []; for (let i = 0; i < L.length; i += SEC) out.push(L.slice(i, i + SEC)); return out; }
+function path() {
+  const b = cur(), A = secs(b); if (!A.length) return VIEWS.book();
+  const open = A.findIndex(x => !cpDone(b, x)), at = open < 0 ? A.length - 1 : open; if (!PS || PS.b !== b.id) PS = { b: b.id, i: at }; PS.i = Math.min(PS.i, A.length - 1);
+  const sec = A[PS.i], done = sec.map(l => l.every(seen)), nowI = PS.i === at ? (done.includes(false) ? done.indexOf(false) : cpDone(b, sec) ? -1 : 5) : -1;
+  const due = dueList().length, peekW = l => l.slice(0, 4).map(form).map(esc).join(', ');
+  const node = (i, title, sub, icon, cls, a) => `<button class="node c${i}${cls}${i === nowI ? ' now' : ''}${POP === i ? ' pop' : ''}" data-a="${a}" data-i="${i}"><span class="tx"><b>${title}</b><small>${sub}</small></span><span class="end-i">${icon}</span></button>`;
+  show(`<header class="top"><button class="nm" data-a="go" data-v="books"><span>${esc(b.name)}</span>${IC.go}</button><p class="st num">${FLAME}<b>${streak()}</b><b>${logOf().xp || 0} XP</b></p></header>
+<div class="sec"><h1>Section ${PS.i + 1}</h1><button class="ic" data-a="sec" data-d="-1" aria-label="Previous section"${PS.i ? '' : ' disabled'}>${IC.back}</button><button class="ic" data-a="sec" data-d="1" aria-label="Next section"${PS.i < A.length - 1 ? '' : ' disabled'}>${IC.go}</button></div>
+<div class="path">${sec.map((l, i) => node(i, `Lesson ${PS.i * SEC + i + 1}`, peekW(l), done[i] ? IC.ok : i === nowI ? PLAYI : '', done[i] ? ' done' : '', 'lesson')).join('')}${node(5, 'Checkpoint', '15 questions, 3 hearts', cpDone(b, sec) ? IC.ok : CROWN, ' boss' + (cpDone(b, sec) ? ' done' : ''), 'boss')}</div>
+<div class="row after"><button class="btn side l" data-a="${due ? 'review' : 'early'}">Review${due ? ` <b class="num">${due}</b>` : ''}</button><button class="btn side r" data-a="test">Dictation</button></div>`); POP = -1;
+}
+function lesson(i) {
+  const b = cur(), ws = secs(b)[PS.i][i], un = ws.filter(w => !seen(w)); if (!un.length) return start('review', spread(ws.map((w, k) => ({ t: ['type', 'hear', 'dict', 'gap'][k % 4], w }))), s => { save(); win(s, 'Practised'); });
+  if (b.mode === 'quick') return screen(b, un); playLearn(b, un, i);
+}
+/* 每 5 個字：看一眼、認字、配對、拼寫 */
+function playLearn(b, ws, i) {
+  const q = [], R = ['mean', 'hear', 'pick']; let r = 0, d = 0;
+  for (let k = 0; k < ws.length; k += 5) { const g = ws.slice(k, k + 5); q.push({ t: 'look', w: null, grp: g }, ...shuffle(g).map(w => ({ t: R[r++ % 3], w }))); if (g.length > 2) q.push({ t: 'match', w: null, grp: g.slice(0, 4) }); q.push(...shuffle(g).map(w => ({ t: ['tiles', 'dict', 'type'][d++ % 3], w }))); }
+  start('learn', q, s => { log('learn'); save(); POP = i; win(s, 'Lesson complete'); });
+}
+/* 關卡考：整個 section 抽 15 題，錯 3 題就重來 */
+function boss() {
+  const b = cur(), sec = secs(b)[PS.i], ws = shuffle(sec.flat()).slice(0, 15), T = ['type', 'hear', 'dict', 'tiles', 'pick'], left = sec.flat().filter(w => !seen(w)).length;
+  const run = () => { start('boss', ws.map((w, i) => ({ t: T[i % 5], w })), s => { const p = S.prog[b.id] = S.prog[b.id] || { c: {} }; (p.cp = p.cp || {})[cpKey(sec)] = Date.now(); save(); POP = -1; const last = PS.i; win(s, `Section ${last + 1} cleared`, true); PS = null; }); SES.hearts = 3; hearts(); };
+  if (!left) return run();
+  const d = dialog(`<h3>Skip ahead?</h3><p style="margin-top:8px">${pl(left, 'word')} in this section ${left === 1 ? 'is' : 'are'} still new. Pass with 3 hearts to clear it.</p><div class="row" style="margin-top:24px"><button class="btn" id="bn">Not now</button><button class="btn p" id="by">Try it</button></div>`); $('#bn', d).onclick = () => d.close(); $('#by', d).onclick = () => { d.close(); run(); };
+}
+const hearts = () => { $('.cb').innerHTML = `<span class="hs" role="img" aria-label="${SES.hearts} hearts left">${[0, 1, 2].map(i => `<i class="${i < SES.hearts ? '' : 'off'}">${HEART}</i>`).join('')}</span>`; };
+/* 每題加分；回傳 true 代表這一局已經結束 */
+function scored(s, fine, it) {
+  s.t0 = s.t0 || Date.now(); if (fine) { const x = 10 + Math.min(10, Math.max(0, s.combo - 1) * 2); s.xp = (s.xp || 0) + x; s.best = Math.max(s.best || 0, s.combo); log('xp', x); }
+  if (s.hearts != null) { if (!fine) s.hearts--; hearts(); if (!s.hearts) { save(); SES = null; closeFb(); foot(''); lose(s); return true; } }
+  else $('.cb').textContent = s.xp ? `${s.xp} XP` : '';
+  return false;
+}
+/* 答題當下的反應：答對噴出碎片，答錯搖一下 */
+function react(ok) {
+  const e = $('#ex'); if (!ok) { e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake'); return navigator.vibrate?.(60); }
+  const t = $('.opt.ok, .inp.ok, .slot.ok') || e, r = t.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, 10 + Math.min(14, SES.combo * 2));
+}
+function burst(x, y, n, far = 1) {
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return; const C = ['#2263ea', '#6cc4ff', '#cbe9fd', '#fff', '#0b2cb1'], R = ['50%', '4px', '50% 0 50% 50%'], h = document.createElement('div'); h.className = 'burst'; h.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < n; i++) { const a = i / n * 6.283 + Math.random() * .5, d = (60 + Math.random() * 90) * far, z = 8 + Math.random() * 10; h.insertAdjacentHTML('beforeend', `<i style="left:${x}px;top:${y}px;width:${z}px;height:${z}px;background:${C[i % 5]};border-radius:${R[i % 3]};--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px;--rot:${Math.random() * 540 - 270}deg"></i>`); }
+  document.body.append(h); setTimeout(() => h.remove(), 1100);
+}
+function fanfare() { if (!SET().sfx) return; [0, 4, 7, 12].forEach((k, i) => setTimeout(() => tone(523 * 2 ** (k / 12), i === 3 ? .5 : .18), i * 110)); }
+function tone(f, len) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(.14, t); g.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + len); } catch (e) {} }
+function win(s, title, big) {
+  closeFb(); foot(''); const acc = s.n ? Math.round(s.right / s.n * 100) : 100, sec = Math.max(1, Math.round((Date.now() - (s.t0 || Date.now())) / 1000)), xp = s.xp || 0;
+  main.innerHTML = `<div class="end won"><h1>${title}</h1><div class="gem node ${big ? 'c5' : 'c' + (POP >= 0 ? POP : 3)}"><p><b class="num" id="xp">0</b> XP</p>${big ? CROWN : ''}</div><p class="facts"><span><b class="num">${acc}%</b> right</span><span><b class="num">${s.best || 0}</b> in a row</span><span>${FLAME}<b class="num">${streak()}</b> ${streak() === 1 ? 'day' : 'days'}</span></p></div>`;
+  foot('<button class="btn p" data-a="go" data-v="home" id="nx">Continue</button>'); fanfare(); burst(innerWidth / 2, innerHeight * .28, big ? 60 : 36, big ? 2 : 1.500);
+  const el = $('#xp'), t0 = performance.now(), tick = t => { const k = Math.min(1, (t - t0) / 700); el.textContent = Math.round(xp * (1 - (1 - k) ** 3)); if (k < 1 && el.isConnected) requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+}
+function lose(s) { sfx(false); main.innerHTML = `<div class="end won"><div class="hs lost">${`<i>${HEART}</i>`.repeat(3)}</div><h1>Out of hearts</h1><p class="m" style="margin-top:8px">${s.right} of ${s.q.length} right</p></div>`; foot('<button class="btn" data-a="go" data-v="home">Home</button><button class="btn p" data-a="boss">Try again</button>'); }
 
 /* ===== 頁面 ===== */
 const head = (t, right = '') => `<header class="top"><h1>${t}</h1>${right}</header>`;
 const show = h => { main.innerHTML = `<div class="in">${h}</div>`; };
 const pct = b => { const w = wordsOf(b); return w.length ? w.filter(seen).length / w.length * 100 : 0; };
 function home() {
+  if (PLAY && cur()) return path();
   const b = cur(); if (!b) return show(`${head('Today')}<div class="card"><h3>No word books yet</h3><div class="row" style="margin-top:24px">${SITE ? fileBtn('', 'Open a file') : ''}<button class="btn p" data-a="go" data-v="import">Add words</button></div></div>`);
   const ws = wordsOf(b), n = ws.filter(seen).length, p = pace(b), due = dueList().length, any = WORDS.some(seen), sk = streak();
   const st = [['learn', 'New words', p.goal ? `${Math.min(p.done, p.goal)} / ${p.goal}` : '', ws.length && (p.done >= p.goal || !p.left)], [due || !any ? 'review' : 'early', 'Review', due || '', any && !due], ['test', 'Dictation', '', !!logOf().dict]], now = st.findIndex(x => !x[3] && !(x[0] === 'review' && !any));
@@ -399,8 +474,10 @@ function stats() {
 }
 function settings() {
   const s = SET(), ls = [...new Set(BOOKS.map(b => b.lang))].filter(l => LANGS[l]?.tts);
-  show(`${head('Settings', `<span class="pill">${{ ok: 'Synced', fail: 'Waiting to sync', local: 'This device only' }[SYNC]}</span>`)}<div class="card" style="padding:8px 24px"><label class="set">Daily goal<select class="field" id="sg">${[10, 20, 30, 50].map(n => `<option${s.goal === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label><label class="set">Speech speed<input type="range" id="sr" min=".5" max="1.2" step=".05" value="${s.rate}"></label><label class="set">Sounds<input type="checkbox" class="sw" id="sx"${s.sfx ? ' checked' : ''}></label></div>
+  show(`${head('Settings', `<span class="pill">${{ ok: 'Synced', fail: 'Waiting to sync', local: 'This device only' }[SYNC]}</span>`)}<div class="card" style="padding:8px 24px"><label class="set">Daily goal<select class="field" id="sg">${[10, 20, 30, 50].map(n => `<option${s.goal === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>${PLAY ? `<label class="set">Words per lesson<select class="field" id="sl2">${[5, 10, 20, 30, 50].map(n => `<option${s.round === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}<label class="set">Speech speed<input type="range" id="sr" min=".5" max="1.2" step=".05" value="${s.rate}"></label><label class="set">Sounds<input type="checkbox" class="sw" id="sx"${s.sfx ? ' checked' : ''}></label></div>
 <div class="card" style="padding:8px 24px;margin-top:16px">${ls.map(l => { const vs = vFor(l), c = s.voices[l]; return `<label class="set">${LANGS[l].n}<select class="field" data-v="${l}">${vs.length ? vs.map(v => `<option${v.name === c ? ' selected' : ''}>${esc(v.name)}</option>`).join('') : `<option>${voices.length ? 'No voice' : 'System default'}</option>`}</select></label>`; }).join('')}</div><p class="c" style="margin-top:8px"><button class="link" data-a="help">No sound?</button></p>${SITE ? `<div class="row" style="margin-top:8px">${fileBtn('', 'Open a file')}<button class="btn" data-a="backup">Save a backup</button></div>` : ''}`);
+  if ($('#sl2')) $('#sl2').onchange = e => { setSet({ round: +e.target.value }); PS = null; };
+  const sr = $('#sr'), fill = () => { const k = (sr.value - sr.min) / (sr.max - sr.min); sr.style.setProperty('--v', `calc(${k * 100}% + ${13 - k * 26}px)`); }; sr.oninput = fill; fill();
   $('#sg').onchange = e => setSet({ goal: +e.target.value }); $('#sr').onchange = e => { setSet({ rate: +e.target.value }); const w = wordsOf(cur() || {})[0]; if (w) sayW(w); }; $('#sx').onchange = e => { setSet({ sfx: e.target.checked }); sfx(true); };
   $$('select[data-v]', main).forEach(e => e.onchange = () => { setSet({ voices: { ...SET().voices, [e.dataset.v]: e.value } }); const w = WORDS.find(x => x.b.lang === e.dataset.v); if (w) sayW(w); });
 }
@@ -491,7 +568,7 @@ function drawTabs() { const v = view(), on = { lang: 'books', book: 'books', imp
 addEventListener('hashchange', route); addEventListener('pagehide', leave);
 const curW = () => SES?.cur?.w || (SC && SC.list[SC.i]);
 const ACT = {
-  go: e => go(e.dataset.v), backup, lang: e => { LG = e.dataset.l; go('lang'); }, quit: () => route(), learn: () => learn(), more: learnGo, peek: e => peek(BYID[e.dataset.w]), help, review: () => review(), early: () => review(true), test: () => dictTest(),
+  go: e => go(e.dataset.v), lesson: e => lesson(+e.dataset.i), boss: () => boss(), sec: e => { PS.i += +e.dataset.d; path(); }, backup, lang: e => { LG = e.dataset.l; go('lang'); }, quit: () => route(), learn: () => learn(), more: learnGo, peek: e => peek(BYID[e.dataset.w]), help, review: () => review(), early: () => review(true), test: () => dictTest(),
   open: e => { setSet({ cur: e.dataset.b }); go('book'); }, bookset: bookSet, add: () => editWord(), fill: fillBook,
   say: () => curW() && sayW(curW()), slow: () => curW() && sayW(curW(), .55), sayw: e => sayW(BYID[e.dataset.w]), mute: () => { if ($('#fb').className) return; noAudio = true; hush(); item(); }
 };
@@ -507,5 +584,5 @@ document.addEventListener('keydown', e => {
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ imp: { to: IMP.to, name: IMP.name, lang: IMP.lang, mode: IMP.mode, text: IMP.text, items: IMP.items } }));
 const boot = d => { if (d?.imp) Object.assign(IMP, d.imp); route(); connect().finally(() => { booted = true; if (SYNC === 'local' && !COL) setTimeout(() => { if (!SES && !SC && view() === 'home') home(); }, 4000); }); connectAI(); };
 hot?.ready ? hot.ready(boot) : boot(hot?.data);
-if (location.protocol === 'file:') window.__t = { fsrs, check, chunks, parseText, classify, mergeDoc, get S() { return S; }, get SES() { return SES; }, get BYID() { return BYID; }, get WORDS() { return WORDS; }, form, buildLearn };
+if (location.protocol === 'file:') window.__t = { fsrs, check, chunks, parseText, classify, mergeDoc, get S() { return S; }, get SES() { return SES; }, get BYID() { return BYID; }, form, cur, get WORDS() { return WORDS; }, form, buildLearn };
 }
