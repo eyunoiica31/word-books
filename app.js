@@ -21,6 +21,9 @@ const IC = {
   book: I('<path class="f" d="M18.8 16.6V5c0-.9-.7-1.6-1.6-1.6H7.6C6.200 3.400 5.200 4.400 5.200 5.800v12.900c0-1.200.9-2.100 2.100-2.100Z"/><path d="M18.8 16.600H7.300a2.050 2.050 0 0 0 0 4.100h11.500M18.8 16.600v4.100"/>'),
   course: I('<rect class="f" x="4" y="3.6" width="16" height="4.6" rx="2.3"/><rect class="f" x="4" y="9.7" width="16" height="4.6" rx="2.3"/><rect class="f" x="4" y="15.8" width="16" height="4.6" rx="2.3"/>'),
   chart: I('<rect class="f" x="3.4" y="12.600" width="4.300" height="7.600" rx="1.300"/><rect class="f" x="9.850" y="8.200" width="4.300" height="12" rx="1.300"/><rect class="f" x="16.300" y="3.800" width="4.300" height="16.400" rx="1.300"/>'),
+  undo: I('<path d="M8.600 4.800 4.400 9l4.200 4.200"/><path d="M4.800 9h9.400a5 5 0 0 1 0 10H9"/>'),
+  due: I('<circle class="f" cx="12" cy="12" r="8.600"/><path class="h" d="M12 7.200V12l3.200 2"/>'),
+  cards: I('<rect class="f" x="4" y="7.200" width="11.600" height="13" rx="2.400"/><path d="M8.200 3.900h9.400a2.400 2.400 0 0 1 2.400 2.400v10.200"/>'),
   again: I('<path d="M19 9.300A7.700 7.700 0 1 0 19.700 12.600"/><path d="M19.600 4.700v4.900h-4.900"/>'),
 };
 let toastT; const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2400); };
@@ -112,7 +115,7 @@ async function connect() {
       for (const d of snap.docs) { const v = d.data(); if (!v) continue; mergeDoc(d.id, v); if (!snap.metadata?.fromCache) SERVER[d.id] = stable(v); }
       try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
       if (!snap.metadata?.fromCache) SYNC = 'ok';
-      rebuild(); if (!SES && !SC && !ST && ['home', 'books', 'lang', 'stats'].includes(view())) VIEWS[view()]();
+      rebuild(); if (!SES && !SC && !ST && !$('dialog') && ['home', 'books', 'lang', 'stats'].includes(view())) VIEWS[view()]();
       if (!snap.metadata?.fromCache) { COL = col; clearTimeout(pushT); pushT = setTimeout(push, 300); }
     }, () => { SYNC = 'fail'; });
   } catch (e) { SYNC = 'fail'; }
@@ -138,10 +141,15 @@ const dkey = (o = 0) => { const d = new Date(dayAt(-o)); return d.getFullYear() 
 const logOf = (o = 0) => S.meta.log[dkey(o)] || {};
 function log(k, n = 1) { const d = dkey(); (S.meta.log[d] = S.meta.log[d] || {})[k] = (S.meta.log[d][k] || 0) + n; S.meta.days[d] = 1; }
 const streak = () => { const D = S.meta.days; let i = D[dkey()] ? 0 : 1, n = 0; while (D[dkey(i)]) { n++; i++; } return n; };
+/* 四格熟悉度：10 分鐘、1 天、3 天、7 天。錯兩次以上 10 分鐘、錯一次 1 天、全對 3 天；隔天以後再全對升到 7 天，
+   已經在 7 天的再全對，才交給遺忘曲線往後拉長。同一天重複答對不升級。單字卡自己滑到哪格就是哪格 */
+const DAYS = [0, 1, 3, 7], GAP = ['10 min', '1 day', '3 days', '7 days'];
+const gapOfCard = c => Math.max(0, Math.round((dayStart(c.u) - dayStart(c.l)) / DAY)), level = c => { const d = gapOfCard(c); return d > 7 ? 4 : d >= 7 ? 3 : d >= 3 ? 2 : d >= 1 ? 1 : 0; };
+function nextGap(old, g, s) { if (g < 3) return g - 1; const p = old ? gapOfCard(old) : 0; return p < 3 ? 3 : old.l >= dayStart() ? p : p < 7 ? 7 : cl(Math.round(s), 7, 365); }
 function grade(w, g, o = {}) {
   const p = S.prog[w.b.id] = S.prog[w.b.id] || { c: {} }, old = p.c[w.id], now = Date.now(), base = o.init ? null : old;
   const days = base ? Math.max(0, Math.round((dayStart(now) - dayStart(base.l)) / DAY)) : 0, r = fsrs(base, g, days);
-  const u = g === 1 ? now + 6e5 : dayAt(o.days || cl(Math.round(r.s), 1, 365));
+  const gap = o.days ?? nextGap(old, g, r.s), u = gap ? dayAt(gap) : now + 6e5;
   if (!old) log('n:' + w.b.id); else log('rev', 0);
   p.c[w.id] = { s: +r.s.toFixed(4), d: +r.d.toFixed(4), l: now, u, n: (old ? old.n : 0) + 1, k: (old ? old.k : 0) + (old && g === 1 && !o.init ? 1 : 0) }; save();
 }
@@ -328,7 +336,7 @@ function buildLearn(ws, quick) {
   }
   return q;
 }
-function start(kind, q, end) { SC = null; noAudio = false; SES = { kind, tried: new Set(), fin: new Set(), last: '', q, i: 0, end, missed: new Set(), r2bad: new Set(), graded: new Set(), right: 0, n: 0, combo: 0 }; document.body.classList.add('imm'); main.innerHTML = `<div class="prog"><button class="ic" data-a="quit" aria-label="Quit">${IC.x}</button><div class="bar"><i style="width:0"></i></div><span class="cb num"></span></div><div id="ex"></div>`; item(); }
+function start(kind, q, end) { SC = null; noAudio = false; SES = { kind, bad: {}, tried: new Set(), fin: new Set(), last: '', q, i: 0, end, missed: new Set(), r2bad: new Set(), graded: new Set(), right: 0, n: 0, combo: 0 }; document.body.classList.add('imm'); main.innerHTML = `<div class="prog"><button class="ic" data-a="quit" aria-label="Quit">${IC.x}</button><div class="bar"><i style="width:0"></i></div><span class="cb num"></span></div><div id="ex"></div>`; item(); }
 /* 進度：一題一格的 stepper */
 function bar(i, n) { if (!PLAY) return $('.prog i').style.width = i / n * 100 + '%'; const e = $('.prog .bar'); e.className = 'bar stepper'; e.innerHTML = Array.from({ length: n }, (_, k) => `<i class="${k < i ? 'on' : k === i ? 'at' : ''}"></i>`).join(''); }
 function item() {
@@ -341,11 +349,11 @@ function item() {
 }
 function after(it, ok, o) {
   const s = SES, next = () => { if (SES === s) { s.i++; item(); } };
-  if (ok === null) { o.miss?.forEach(k => { s.missed.add(k); if (s.kind === 'step') again(s, { t: 'pick', w: BYID[k] }); }); next(); return; }
+  if (ok === null) { o.miss?.forEach(k => { s.missed.add(k); s.bad[k] = (s.bad[k] || 0) + 1; if (s.kind === 'step') again(s, { t: 'pick', w: BYID[k] }); }); next(); return; }
   sfx(ok); const w = it.w; if (o.said) say(o.said, w.b); else sayW(w);
   const settle = fine => {
     if (o.r?.cats && !fine) o.r.cats.forEach(c => S.meta.err[c] = (S.meta.err[c] || 0) + 1); if (o.r?.soft) S.meta.err.accent = (S.meta.err.accent || 0) + 1;
-    s.combo = fine ? s.combo + 1 : 0; $('.cb').textContent = !PLAY && s.combo > 2 ? `${s.combo} in a row` : ''; if (PLAY && scored(s, fine, it)) return;
+    if (w && !fine) s.bad[w.key] = (s.bad[w.key] || 0) + 1; s.combo = fine ? s.combo + 1 : 0; $('.cb').textContent = !PLAY && s.combo > 2 ? `${s.combo} in a row` : ''; if (PLAY && scored(s, fine, it)) return;
     if (!it.retry && !it.r2) { s.n++; if (fine) s.right++; }
     if (s.kind === 'step') { if (!fine) { s.missed.add(w.key); again(s, it); } }
     else if (s.kind === 'learn') {
@@ -398,7 +406,7 @@ const dueList = () => WORDS.filter(isDue).sort((a, b) => card(a).u - card(b).u);
 function review(early) {
   let ws = dueList().slice(0, 20); if (early) ws = WORDS.filter(seen).sort((a, b) => rec(a) - rec(b)).slice(0, 10); if (!ws.length) { toast('Nothing to review now'); return go('home'); }
   const easy = PLAY ? ['hearpick', 'tiles', 'fix', 'type'] : ['gap', 'tiles', 'type', 'hear'], hard = ['type', 'dict', 'gap', 'dict'];
-  start('review', spread(ws.map((w, i) => ({ t: PLAY && LV(w) < 4 ? NEXT[LV(w)][i % 2] : (card(w).s < 4 ? easy : hard)[i % 4], w }))), s => { const left = dueList().filter(w => !s.graded.has(w.key)).length; save(); if (PLAY) return win(s, 'Review done'); endPage(s.right, `of ${s.n} remembered`, [s.missed.size && `${s.missed.size} forgotten`], (left ? `<button class="btn p" data-a="review">Review ${Math.min(20, left)} more</button>` : '') + homeBtn); });
+  start('review', spread(ws.map((w, i) => ({ t: PLAY && LV(w) < 4 ? NEXT[LV(w) || 1][i % 2] : (card(w).s < 4 ? easy : hard)[i % 4], w }))), s => { const left = dueList().filter(w => !s.graded.has(w.key)).length; save(); if (PLAY) { drawTabs(); return win(s, 'Review done', false, left ? `<button class="btn" data-a="go" data-v="${view()}" id="hm">Later</button><button class="btn p" data-a="review" id="nx">Review ${Math.min(20, left)} more</button>` : ''); } endPage(s.right, `of ${s.n} remembered`, [s.missed.size && `${s.missed.size} forgotten`], (left ? `<button class="btn p" data-a="review">Review ${Math.min(20, left)} more</button>` : '') + homeBtn); });
 }
 const rec = w => { const c = card(w); return recall(c.s, Math.max(0, (Date.now() - c.l) / DAY)); };
 /* 聽寫測驗：只考學過的字 */
@@ -408,7 +416,9 @@ function dictTest(b) { b = b || cur(); let ws = wordsOf(b).filter(seen); if (ws.
 const SEC = 5; let PS = null, POP = -1;
 /* 課本的 Unità 從第幾個字開始，用「這本有幾個字」對照；其他單字本每 50 個字切一份 */
 const UNITS = { 232: [[0, 0], [1, 22], [2, 73], [3, 100], ['x', 166]], 477: [[4, 0], [5, 138], [6, 270], ['x', 337]], 387: [[7, 0], [8, 112], [9, 247], ['x', 288]], 222: [[10, 0], [11, 62], ['x', 128]], 213: [[12, 0], [13, 55], ['x', 151]], 212: [[14, 0], [15, 53], [16, 89], ['x', 149]] };
-function units(b) { const ws = wordsOf(b), T = b.lang === 'it' && UNITS[ws.length] || Array.from({ length: Math.max(1, Math.round(ws.length / 50)) }, (_, i) => [i + 1, i * 50, 1]); return T.map(([n, at, part], i) => ({ b, name: n === 'x' ? 'Extras' : `${part ? 'Part' : 'Unit'} ${n}`, ws: ws.slice(at, T[i + 1]?.[1]) })).filter(u => u.ws.length).map(u => ({ ...u, id: `${b.id}/${u.ws[0].id}` })); }
+function units(b) { const ws = wordsOf(b), T = b.lang === 'it' && UNITS[ws.length] || Array.from({ length: Math.max(1, Math.round(ws.length / 50)) }, (_, i) => [i + 1, i * 50, 1]); return T.map(([n, at, part], i) => ({ b, part, name: n === 'x' ? `Extras ${T[0][0]}–${T[i - 1][0]}` : `${part ? 'Part' : 'Unit'} ${n}`, ws: ws.slice(at, T[i + 1]?.[1]) })).filter(u => u.ws.length).map(u => ({ ...u, id: `${b.id}/${u.ws[0].id}` })); }
+const uLabel = u => { const n = u.b.name.split(': ').pop(); return !u.part ? u.name : units(u.b).length > 1 ? `${n}, part ${u.part && u.name.slice(5)}` : n; };
+const allUnits = () => { const a = BOOKS.filter(b => b.lang === cur()?.lang).flatMap(units), x = u => u.part || /^Extras/.test(u.name); return [...a.filter(u => !x(u)), ...a.filter(x)]; };
 const lessons = ws => { const n = SET().round, out = []; for (let i = 0; i < ws.length; i += n) out.push(ws.slice(i, i + n)); if (out.length > 1 && out[out.length - 1].length < 4) { const l = out.pop(); out[out.length - 1].push(...l); } return out; };
 const cpKey = sec => sec[sec.length - 1].at(-1).id;
 /* 每個字爬四階：1 認得 2 聽得懂 3 拼得出 4 寫得出。一關 10 個字分成 5 步：認字兩步，後面三階各一步
@@ -428,7 +438,7 @@ function stepQ(p, ws, old) {
 }
 function climb(p, ws, old, fin) {
   start('step', stepQ(p, ws, old), s => {
-    ws.forEach(w => { const bad = s.missed.has(w.key), P = S.prog[w.b.id] = S.prog[w.b.id] || { c: {} }; grade(w, bad ? (p === 1 || p === 2 ? 2 : 1) : 3, { init: !p }); (P.lv = P.lv || {})[w.id] = p + 1; }); log('learn'); save(); fin(s);
+    ws.forEach(w => { const bad = s.bad[w.key] || 0, P = S.prog[w.b.id] = S.prog[w.b.id] || { c: {} }; grade(w, bad > 1 ? 1 : bad ? 2 : 3, { init: !p }); (P.lv = P.lv || {})[w.id] = p + 1; }); log('learn'); save(); fin(s);
   });
 }
 const met = ws => shuffle(ws.filter(w => LV(w) === 1)).slice(0, 2), after2 = (a, i, t) => `<button class="btn" data-a="go" data-v="${view()}" id="hm">Later</button><button class="btn p" data-a="${a}" data-i="${i}" id="nx">${t}</button>`;
@@ -446,11 +456,11 @@ function plan(more) {
   return S.meta.plan.u.map(i => all.find(u => u.id === i)).filter(Boolean);
 }
 const TALES = () => (window.STORIES || []).filter(x => x.lang === cur()?.lang), stOf = id => (S.meta.st || {})[id] || 0;
-const nextTale = () => { const a = TALES(), x = a.find(x => !(stOf(x.id) & 1)), y = a.find(x => !(stOf(x.id) & 2)); return a.length ? { x: x || y || a[0], hear: !x && !!y } : null; }; // 先把每篇讀過一次，再用聽的
-/* 學完一個單元，送一篇故事和一次聽力，各做一次就好。ud[單元] = { s: 哪天讀的, x: 哪一篇, l: 哪天聽的 } */
+const unread = () => TALES().filter(x => !(stOf(x.id) & 1));
+/* 學完一個單元，送一篇還沒讀過的故事，讀一次就好。ud[單元] = { s: 哪天讀的, x: 哪一篇 } */
 const udOf = u => (S.meta.ud || {})[u.id] || {}, mark = (id, o) => { S.meta.ud = { ...S.meta.ud, [id]: { ...(S.meta.ud || {})[id], ...o } }; };
 function extras(us) {
-  const d = dkey(), fin = BOOKS.filter(x => x.lang === cur().lang).flatMap(units).filter(u => !fresh(u).length), has = u => { const o = udOf(u); return (!o.s && TALES().length) || !o.l; }, now = u => { const o = udOf(u); return o.s === d || o.l === d; };
+  const d = dkey(), fin = BOOKS.filter(x => x.lang === cur().lang).flatMap(units).filter(u => !fresh(u).length), has = u => !udOf(u).s && unread().length, now = u => udOf(u).s === d;
   const out = fin.filter(u => now(u) || (has(u) && us.some(x => x.id === u.id))); if (!out.length) out.push(...fin.filter(has).slice(0, 1)); return out; // 以前學完但還沒做的，一天補一個
 }
 /* 這一週七格：有學的那天會收到當天的立體小物，每週換一批 */
@@ -459,15 +469,14 @@ function week() {
   return `<ul class="week">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((n, i) => { const got = i <= w && S.meta.days[dkey(w - i)]; return `<li class="${got ? 'got' : ''}${i === w ? ' day' : ''}" aria-label="${n}${got ? ', studied' : ''}"><span>${got ? img(shapeOf(i + k * 2)) : ''}</span><small>${n[0]}</small></li>`; }).join('')}</ul>`;
 }
 function today() {
-  const b = cur(), us = plan(), due = dueList().length, any = WORDS.some(seen), t = nextTale(), rows = [];
+  const b = cur(), us = plan(), due = dueList().length, any = WORDS.some(seen), T = unread(), rows = [];
   if (any) rows.push({ n: 'Review', s: due ? pl(due, 'word') + ' to remember' : 'All caught up', done: !due, a: due ? 'review' : 'early', im: 'x-pearl', sec: due * 8 });
   us.forEach((u, i) => { const k = fresh(u).length, w = u.ws.find(w => thingOf(w) && w._lit); rows.push({ n: u.name, s: k && k === u.ws.length ? pl(k, 'new word') : `${u.ws.length - k} / ${u.ws.length} words`, done: !k, a: 'unit', i, im: w ? thingOf(w) : shapeOf(i + 1), sec: k * 20 }); });
-  extras(us).forEach(u => { const o = udOf(u), x = o.s ? STORIES.find(x => x.id === o.x) : t?.x, many = ` data-u="${esc(u.id)}"`;
-    if (x) rows.push({ n: 'Story', s: x.t, done: !!o.s, a: 'tale', at: many + (o.s ? ` data-id="${x.id}"` : ''), im: x.img, sec: 100 });
-    rows.push({ n: 'Listening', s: `${u.name}, ${pl(Math.min(10, u.ws.length), 'word')}`, done: !!o.l, a: 'listen', at: many, im: 'headphones', sec: 80 }); });
+  extras(us).forEach(u => { const o = udOf(u), x = o.s ? STORIES.find(x => x.id === o.x) : T.shift(), many = ` data-u="${esc(u.id)}"`;
+    if (x) rows.push({ n: 'Story', s: x.t, done: !!o.s, a: 'tale', at: many + (o.s ? ` data-id="${x.id}"` : ` data-id="${x.id}"`), im: x.img, sec: 100 }); });
   const now = rows.findIndex(x => !x.done), min = Math.ceil(rows.reduce((a, x) => a + (x.done ? 0 : x.sec), 0) / 60), at = x => `data-a="${x.a}"${x.i == null ? '' : ` data-i="${x.i}"`}${x.at || ''}`;
-  show(`<header class="top"><button class="nm" data-a="go" data-v="books"><span>${esc(b.name)}</span>${IC.go}</button></header>
-<div class="tdh"><h1>${now < 0 ? 'Done for today' : 'Today'}</h1><p>${[now < 0 ? '' : `About ${min} min left`, streak() > 1 ? `${streak()} days in a row` : ''].filter(Boolean).join(', ')}</p></div>
+  show(`${head(now < 0 ? 'Done for today' : 'Today', `<button class="ic" data-a="set" aria-label="Settings">${IC.gear}</button>`)}
+<p class="sub">${[now < 0 ? '' : `About ${min} min left`, streak() > 1 ? `${streak()} days in a row` : ''].filter(Boolean).join(', ') || '&nbsp;'}</p>
 ${week()}
 <ol class="route" style="--c:${rows.length}">${rows.map((x, i) => `<li class="${x.done ? 'done' : i === now ? 'now' : ''}"><span class="dot num">${x.done ? IC.ok : i + 1}</span><button ${at(x)}><span class="tx"><b>${x.n}</b><small>${esc(x.s)}</small></span>${img(x.im)}</button></li>`).join('')}</ol>
 <button class="btn p go" ${now < 0 ? 'data-a="extra"' : at(rows[now])}>${now < 0 ? 'Add another unit' : `${rows[now].a === 'unit' && fresh(us[rows[now].i]).length < us[rows[now].i].ws.length ? 'Continue' : 'Start'} ${rows[now].n}`}</button>`);
@@ -478,20 +487,12 @@ function unit(i) {
   climb(0, parts(left.length, 5) < 2 ? left : left.slice(0, 5), met(u.ws), s => { const k = fresh(u).length; POP = -1; win(s, k ? `${u.ws.length - k} of ${u.ws.length} words` : `${u.name} learned`, false, k ? after2('unit', i, `Next ${parts(k, 5) < 2 ? k : 5} words`) : ''); });
 }
 
-/* 單元的聽力：剛認得的字用聽的選，已經會寫的字聽寫 */
-function listen(id) {
-  const u = BOOKS.flatMap(units).find(u => u.id === id); if (!u) return go('home');
-  start('test', shuffle(u.ws).slice(0, 10).map((w, i) => ({ t: LV(w) > 2 ? 'dict' : i % 2 ? 'hearpick' : 'hear', w })), s => { log('dict'); mark(id, { l: dkey() }); save(); POP = -1; win(s, 'Listening done'); });
-}
-
-/* ===== 故事：一句一句出現，中間問問題；Listening 是先聽，字先蓋住 ===== */
+/* ===== 故事：一句一句出現，中間問問題 ===== */
 let ST = null;
-function stories() {
-  show(`${head('Stories', `<button class="ic" data-a="go" data-v="books" aria-label="Back to books">${IC.x}</button>`)}<div class="tales">${TALES().map(x => { const k = stOf(x.id); return `<div class="tl">${img(x.img)}<p><b lang="${x.lang}">${esc(x.t)}</b><small>${esc(x.m)}</small></p><button class="ic${k & 1 ? ' got' : ''}" data-a="tale" data-id="${x.id}" aria-label="Read${k & 1 ? ', done' : ''}">${IC.book}</button><button class="ic${k & 2 ? ' got' : ''}" data-a="tale" data-id="${x.id}" data-h="1" aria-label="Listen${k & 2 ? ', done' : ''}">${IC.spk}</button></div>`; }).join('')}</div>`);
-}
-function tale(id, hear, u) {
-  const n = id ? { x: STORIES.find(x => x.id === id), hear } : nextTale(), x = n.x; hear = n.hear && canSay({ lang: x.lang }); noAudio = false;
-  ST = { x, hear, u, i: 0, n: 0, right: 0, xp: 0, combo: 0, best: 0, t0: Date.now(), who: [...new Set(x.s.map(l => Array.isArray(l) ? l[0] : l.g?.[0]).filter(Boolean))], q: [] };
+const taleRow = x => { const k = stOf(x.id) & 1; return `<button class="tl" data-a="tale" data-id="${x.id}">${img(x.img)}<span><b lang="${x.lang}">${esc(x.t)}</b><small>${esc(x.m)}</small></span><i class="ck${k ? ' got' : ''}">${k ? IC.ok : IC.go}</i></button>`; };
+function tale(id, u) {
+  const x = STORIES.find(x => x.id === id); noAudio = false; if (!x) return go('stories');
+  ST = { x, u, i: 0, n: 0, right: 0, xp: 0, combo: 0, best: 0, t0: Date.now(), who: [...new Set(x.s.map(l => Array.isArray(l) ? l[0] : l.g?.[0]).filter(Boolean))], q: [] };
   document.body.classList.add('imm'); main.innerHTML = `<div class="prog stick"><button class="ic" data-a="quit" aria-label="Quit">${IC.x}</button><div class="bar"></div><span class="cb num"></span></div><div class="tale" id="tale"><div class="th0">${img(x.img, 'big')}<h1 lang="${x.lang}">${esc(x.t)}</h1><p>${esc(x.m)}</p></div></div>`; bar(0, x.s.length + 1);
   foot('<button class="btn p" id="nx">Start</button>'); $('#nx').onclick = tell;
 }
@@ -502,12 +503,12 @@ const cont = f => { foot(`<button class="btn p" id="nx">Continue</button>`); $('
 function tell() {
   const t = ST; if (!t) return; const it = t.x.s[t.i++]; bar(t.i, t.x.s.length + 1); if (!it) return pairUp();
   if (Array.isArray(it)) {
-    const e = add(bubble(it, t.hear)), b = $('.bb', e); speak(it); b.onclick = () => { speak(it); if (!b.classList.contains('hid')) $('em', b).hidden = !$('em', b).hidden; };
-    cont(tell); if (t.hear) { $('.foot>div').insertAdjacentHTML('afterbegin', '<button class="btn" id="sw">Show text</button>'); $('#sw').onclick = () => { b.classList.remove('hid'); $('#sw').remove(); }; } return;
+    const e = add(bubble(it)), b = $('.bb', e); speak(it); b.onclick = () => { speak(it); if (!b.classList.contains('hid')) $('em', b).hidden = !$('em', b).hidden; };
+    cont(tell); return;
   }
-  foot(''); let first = true; const line = it.g && add(bubble(it.g)); if (line && t.hear) speak(it.g, it.o[0]);
-  const o = shuffle(it.o), e = add(`<div class="qs in"><p>${it.g ? (t.hear ? 'What did you hear?' : 'Fill the gap') : esc(it.q)}</p><div class="opts">${o.map(x => `<button class="opt">${esc(x)}</button>`).join('')}</div></div>`);
-  if (line) $('.bb', line).onclick = () => { if (t.hear || e.dataset.d) speak(it.g, it.o[0]); $('em', line).hidden = false; };
+  foot(''); let first = true; const line = it.g && add(bubble(it.g));
+  const o = shuffle(it.o), e = add(`<div class="qs in"><p>${it.g ? 'Fill the gap' : esc(it.q)}</p><div class="opts">${o.map(x => `<button class="opt">${esc(x)}</button>`).join('')}</div></div>`);
+  if (line) $('.bb', line).onclick = () => { if (e.dataset.d) speak(it.g, it.o[0]); $('em', line).hidden = false; };
   $$('.opt', e).forEach((b, i) => b.onclick = () => {
     if (o[i] !== it.o[0]) { first = false; t.combo = 0; b.classList.add('no'); b.disabled = true; sfx(false); e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake'); return; }
     e.dataset.d = 1; $$('.opt', e).forEach(x => { x.disabled = true; if (x !== b) x.classList.add('dim'); }); b.classList.add('ok'); point(first, b); $$('.hid').forEach(x => x.classList.remove('hid'));
@@ -522,7 +523,7 @@ function pairUp() {
     if (b.dataset.s === 'a') say(b.textContent, { lang: ST.x.lang }); if (!sel || sel.dataset.s === b.dataset.s) { sel?.classList.remove('sel'); sel = b; return b.classList.add('sel'); }
     const a = sel; sel = null; a.classList.remove('sel'); if (a.dataset.k !== b.dataset.k) { first = false; sfx(false); return [a, b].forEach(x => { x.classList.add('no'); setTimeout(() => x.classList.remove('no'), 450); }); }
     [a, b].forEach(x => { x.disabled = true; x.classList.add('ok', 'dim'); }); if (--left) return sfx(true); point(first, b);
-    cont(() => { const t = ST; ST = null; S.meta.st = { ...S.meta.st, [t.x.id]: stOf(t.x.id) | (t.hear ? 2 : 1) }; log('story'); if (t.u) mark(t.u, { s: dkey(), x: t.x.id }); save(); POP = -1; win(t, 'Story finished'); });
+    cont(() => { const t = ST; ST = null; S.meta.st = { ...S.meta.st, [t.x.id]: stOf(t.x.id) | 1 }; log('story'); if (t.u) mark(t.u, { s: dkey(), x: t.x.id }); save(); POP = -1; win(t, 'Story finished'); });
   });
 }
 const cpDone = (b, sec) => !!S.prog[b.id]?.cp?.[cpKey(sec)];
@@ -616,7 +617,11 @@ const langName = l => l === 'none' ? 'Other' : LANGS[l].n;
 const langKey = b => LANGS[b.lang] ? b.lang : 'none';
 /* 第一層是語言，第二層才是單字本 */
 let LG = null;
+/* 橫條切 Vocabulary / Stories；單字直接攤開成 Unit 0、1、2… */
+let UN = '';
+const unitRow = u => { const k = u.ws.filter(LV).length, w = u.ws.find(w => thingOf(w) && w._lit); return `<button class="tl" data-a="uopen" data-u="${esc(u.id)}">${img(w ? thingOf(w) : shapeOf(u.ws.length))}<span><b>${esc(uLabel(u))}</b><small class="num">${k} / ${u.ws.length} words</small></span><i class="ck${k === u.ws.length ? ' got' : ''}">${k === u.ws.length ? IC.ok : IC.go}</i></button>`; };
 function books() {
+  if (PLAY && cur()) { const st = view() === 'stories', ls = [...new Set(BOOKS.map(langKey))]; UN = ''; return show(`${head('Books', `<button class="ic" data-a="go" data-v="import" aria-label="Add words">${IC.plus}</button>`)}<div class="seg" role="group" aria-label="Library">${[['books', 'Vocabulary'], ['stories', 'Stories']].map(([v, n]) => `<button data-a="go" data-v="${v}" aria-pressed="${(v === 'stories') === st}">${n}</button>`).join('')}</div>${ls.length > 1 ? `<div class="lgs">${ls.map(l => `<button class="pill" data-a="lg" data-l="${l}" aria-pressed="${l === langKey(cur())}">${langName(l)}</button>`).join('')}</div>` : ''}<div class="tales">${st ? TALES().map(taleRow).join('') || '<p class="m c">No stories in this language yet</p>' : allUnits().map(unitRow).join('')}</div>`); }
   const ls = [...new Set(BOOKS.map(langKey))];
   show(`${head('Books', `<button class="ic" data-a="go" data-v="import" aria-label="Add words">${IC.plus}</button>`)}<div class="books">${ls.map(l => bookRow(`data-a="lang" data-l="${l}"`, langName(l), WORDS.filter(w => langKey(w.b) === l), !cur() || l === langKey(cur()))).join('')}${PLAY && TALES().length ? `<button class="book" data-a="go" data-v="stories"><b>Stories</b><span class="num m">${TALES().filter(x => stOf(x.id)).length} / ${TALES().length}</span></button>` : ''}</div>`);
 }
@@ -626,17 +631,52 @@ function lang() {
 }
 let BQ = '', BP = 0;
 function book() {
-  const b = cur(); if (!b) return go('books'); const ws = wordsOf(b), noEx = b.words.filter(w => !w.x).length;
-  show(`${head(esc(b.name), `<div class="row" style="flex-wrap:nowrap"><button class="ic" data-a="bookset" aria-label="Book settings">${IC.gear}</button><button class="ic" data-a="go" data-v="lang" aria-label="Back to books">${IC.x}</button></div>`)}
-<div class="row" style="flex-wrap:nowrap"><button class="btn p" data-a="learn">Learn</button><button class="btn" data-a="add">Add</button><button class="btn" data-a="go" data-v="import">Import</button></div>
-${AI && noEx ? `<button class="btn y" style="width:100%;margin-top:8px" data-a="fill">Ask Claude for ${pl(noEx, 'example')}</button>` : ''}
+  const b = cur(); if (!b) return go('books'); const U = PLAY && units(b).find(u => u.id === UN); if (PLAY && !U) return go('books'); const ws = U ? U.ws : wordsOf(b), noEx = b.words.filter(w => !w.x).length;
+  show(`${head(esc(U ? uLabel(U) : b.name), `<div class="row" style="flex-wrap:nowrap"><button class="ic" data-a="bookset" aria-label="Book settings">${IC.gear}</button><button class="ic" data-a="go" data-v="${U ? 'books' : 'lang'}" aria-label="Back to books">${IC.x}</button></div>`)}
+<div class="row" style="flex-wrap:nowrap">${U ? `<button class="btn" data-a="ucards">Cards</button>${UNITS[wordsOf(b).length] ? '' : '<button class="btn" data-a="add">Add</button>'}<button class="btn p" data-a="ulearn">Learn</button>` : `<button class="btn p" data-a="learn">Learn</button><button class="btn" data-a="add">Add</button><button class="btn" data-a="go" data-v="import">Import</button>`}</div>
+${AI && noEx && !U ? `<button class="btn y" style="width:100%;margin-top:8px" data-a="fill">Ask Claude for ${pl(noEx, 'example')}</button>` : ''}
 <input class="field" style="margin-top:8px" id="bq" type="search" placeholder="Search" aria-label="Search words" value="${esc(BQ)}"><div class="grid" id="wl"></div><div class="pg" id="pg"><button class="ic" id="pv" aria-label="Previous page">${IC.back}</button><span class="num" id="pn"></span><button class="ic" id="pf" aria-label="Next page">${IC.go}</button></div>`);
   const draw = () => { const q = bare(norm(BQ)), f = ws.filter(w => !q || bare(norm(w.t + ' ' + w.m)).includes(q)), room = innerHeight - ($('#wl').getBoundingClientRect().top + scrollY) - 96 - 64, per = Math.max(3, Math.floor((room + 8) / (PLAY ? 76 : 64))) * 2, n = Math.max(1, Math.ceil(f.length / per)); BP = cl(BP, 0, n - 1);
     $('#wl').innerHTML = f.slice(BP * per, BP * per + per).map(w => `<button class="wt" data-a="peek" data-w="${esc(w.key)}"><b>${esc(form(w))}</b><small>${esc(w.m)}</small></button>`).join('') || `<p class="m">${q ? 'No match' : 'No words yet'}</p>`; $('#pg').hidden = n < 2; $('#pn').textContent = `${BP + 1} / ${n}`; $('#pv').disabled = !BP; $('#pf').disabled = BP >= n - 1; };
   draw(); $('#bq').oninput = e => { BQ = e.target.value; BP = 0; draw(); }; $('#pv').onclick = () => { BP--; draw(); }; $('#pf').onclick = () => { BP++; draw(); };
 }
 function peek(w) { const d = dialog(`${wordHTML(w).replace('data-a="say"', `data-a="sayw" data-w="${esc(w.key)}"`)}<p style="margin-top:16px"><span class="pill num">${status(w)}</span></p><div class="row" style="margin-top:24px"><button class="btn" id="pe">Edit</button><button class="btn p" id="pc">Close</button></div>`); fit(); $('#pc', d).onclick = () => d.close(); $('#pe', d).onclick = () => { d.close(); editWord(w); }; }
-const status = w => { if (!seen(w)) return 'New'; if (isDue(w)) return 'Due'; return 'In ' + pl(Math.max(1, Math.ceil((card(w).u - Date.now()) / DAY)), 'day'); };
+const status = w => { if (!seen(w)) return 'New'; if (isDue(w)) return 'Due'; if (card(w).u - Date.now() < 6e5) return `In ${Math.ceil((card(w).u - Date.now()) / 6e4)} min`; return 'In ' + pl(Math.max(1, Math.ceil((card(w).u - Date.now()) / DAY)), 'day'); };
+/* ===== 今天到期：所有今天要複習的字，照熟悉度分組 ===== */
+const dueToday = () => WORDS.filter(w => seen(w) && card(w).u < dayAt(1));
+let dueT = 0;
+function due() {
+  const all = dueToday().sort((a, b) => card(a).u - card(b).u), ready = all.filter(isDue).length, tm = WORDS.filter(w => seen(w) && card(w).u >= dayAt(1) && card(w).u < dayAt(2)).length; clearTimeout(dueT);
+  if (all.length > ready) dueT = setTimeout(() => { if (view() === 'due' && !SES && !$('dialog')) { drawTabs(); due(); } }, 3e4);
+  if (!all.length) return show(`<div class="tdh none">${img('x-pearl', 'big')}<h1>All caught up</h1><p>${tm ? `${pl(tm, 'word')} due tomorrow` : 'Words you learn will come back here'}</p></div><button class="btn p go" data-a="go" data-v="cards">Open cards</button>`);
+  show(`<div class="tdh"><h1>Due today</h1><p class="num">${pl(all.length, 'word')}</p></div>${[...GAP, 'Longer'].map((n, i) => { const L = all.filter(w => level(card(w)) === i); return L.length ? `<section class="due"><h2>${n}<span class="num">${L.length}</span></h2><div>${L.map(w => `<button class="chip${isDue(w) ? '' : ' wait'}" data-a="peek" data-w="${esc(w.key)}">${esc(form(w))}</button>`).join('')}</div></section>` : ''; }).join('')}<div class="dock"><button class="btn p" data-a="review"${ready ? '' : ' disabled'}>${ready ? `Review ${ready > 20 ? `20 of ${ready}` : pl(ready, 'word')}` : `Ready ${status(all[0]).toLowerCase()}`}</button></div>`);
+}
+
+/* ===== 單字卡：點一下翻面，左右滑決定多久後再看（最左 10 分鐘 → 最右 7 天） ===== */
+let CD = null, CU = '';
+function cards() {
+  const A = allUnits(); if (!A.length) return home(); let u = A.find(u => u.id === CU) || plan()[0] || A.find(u => u.ws.some(w => !seen(w))) || A[0]; u = A.find(x => x.id === u.id); CU = u.id;
+  if (!CD || CD.u !== u.id) { const n = w => isDue(w) ? 0 : !seen(w) ? 1 : 2; CD = { u: u.id, list: u.ws.slice().sort((a, b) => n(a) - n(b) || (n(a) === 1 ? 0 : card(a).u - card(b).u)), i: 0, n: [0, 0, 0, 0], back: [] }; }
+  drawCard(A);
+}
+function drawCard(A) {
+  const c = CD, w = c.list[c.i], pick = `<label class="nm pk"><select id="cu" aria-label="Unit">${A.map(u => `<option value="${esc(u.id)}"${u.id === c.u ? ' selected' : ''}>${esc(uLabel(u))}</option>`).join('')}</select>${IC.go}</label>`;
+  show(`<header class="top cdt"><button class="ic" id="un" aria-label="Undo"${c.back.length ? '' : ' disabled'}>${IC.undo}</button>${pick}<span class="num m">${Math.min(c.i + 1, c.list.length)} / ${c.list.length}</span></header>${w ? `<div class="deck"><div class="fc" id="fc" role="button" tabindex="0" aria-label="Flip card"><b class="z" id="z"></b><div class="fr"><p class="fit" lang="${w.b.lang}">${esc(form(w))}</p>${w.p && w.p !== 'loc.' ? `<small>${esc(w.p)}</small>` : ''}</div><div class="bk" hidden>${thing(w, 'big')}<p class="fit" lang="${w.b.lang}">${esc(form(w))}</p><p class="mean">${esc(w.m)}</p>${w.x ? `<p class="ex">${esc(plainEx(w))}</p>` : ''}</div><button class="ic spk" data-a="sayw" data-w="${esc(w.key)}" aria-label="Play">${IC.spk}</button></div></div><div class="gaps">${GAP.map((n, i) => `<button data-g="${i}">${n}</button>`).join('')}</div>` : `<div class="tdh none">${img('x-star', 'big')}<h1>Deck done</h1></div><ul class="sum">${GAP.map((n, i) => `<li><b class="num">${c.n[i]}</b>${n}</li>`).join('')}</ul><button class="btn p go" id="ag">Go again</button>`}`);
+  $('#cu').onchange = e => { CU = e.target.value; CD = null; cards(); }; $('#un').onclick = () => { const l = c.back.pop(); if (!l) return; ungrade(l.w, l.old); const P = S.prog[l.w.b.id]; if (P?.lv) { if (l.lv === undefined) delete P.lv[l.w.id]; else P.lv[l.w.id] = l.lv; } save(); c.n[l.g]--; c.i--; drawTabs(); drawCard(A); };
+  if (!w) { $('#ag').onclick = () => { CD = null; cards(); }; return; }
+  const el = $('#fc'), z = $('#z'), B = $$('.gaps button'); let x0 = null, dx = 0, moved = false, over = false;
+  const zone = d => { const k = d / el.offsetWidth; return k < -.42 ? 0 : k < -.12 ? 1 : k > .42 ? 3 : k > .12 ? 2 : -1; };
+  const paint = g => { B.forEach((b, i) => b.classList.toggle('on', i === g)); z.textContent = GAP[g] || ''; z.className = 'z' + (g < 0 ? '' : ' on g' + g); };
+  const flip = () => { const f = $('.fr', el), b = $('.bk', el); f.hidden = !f.hidden; b.hidden = !b.hidden; fit(); };
+  const put = g => { if (over) return; over = true; paint(g); hush(); el.style.transition = 'transform .24s ease-in,opacity .24s'; el.style.transform = `translateX(${g < 2 ? -130 : 130}%) rotate(${g < 2 ? -14 : 14}deg)`; el.style.opacity = 0;
+    const old = card(w) && clone(card(w)), P = S.prog[w.b.id] = S.prog[w.b.id] || { c: {} }; c.back.push({ w, old, lv: P.lv?.[w.id], g }); grade(w, g + 1, { days: DAYS[g] }); if (!old) { (P.lv = P.lv || {})[w.id] = g > 1 ? 1 : 0; save(); } c.n[g]++; c.i++; // 新字滑到 3 天以上算認得，不然課程裡照樣會教
+    setTimeout(() => { if (CD === c && view() === 'cards') { drawTabs(); drawCard(A); } }, calm() ? 0 : 230); };
+  el.onpointerdown = e => { if (over || e.target.closest('.spk')) return; x0 = e.clientX; dx = 0; moved = false; el.style.transition = 'none'; try { el.setPointerCapture(e.pointerId); } catch (_) {} };
+  el.onpointermove = e => { if (x0 === null) return; dx = e.clientX - x0; if (Math.abs(dx) > 8) moved = true; if (!moved) return; el.style.transform = `translateX(${dx}px) rotate(${dx / 24}deg)`; paint(zone(dx)); };
+  el.onpointerup = () => { if (x0 === null) return; x0 = null; const g = moved ? zone(dx) : -1; if (g >= 0) return put(g); el.style.transition = 'transform .3s cubic-bezier(.25,1.6,.45,1)'; el.style.transform = ''; paint(-1); if (!moved) flip(); };
+  el.onpointercancel = () => { x0 = null; el.style.transform = ''; paint(-1); }; el.onkeydown = e => { if (e.target === el && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); flip(); } };
+  B.forEach((b, i) => b.onclick = () => put(i)); fit(); const k = c.i; setTimeout(() => CD === c && c.i === k && view() === 'cards' && !over && sayW(w), 260);
+}
 let TAB = 0;
 function stats() {
   const ls = WORDS.filter(seen), avg = ls.length ? Math.round(ls.reduce((a, w) => a + rec(w), 0) / ls.length * 100) : 0, days = [...Array(7)].map((_, i) => ls.filter(w => { const u = card(w).u; return i ? u >= dayAt(i) && u < dayAt(i + 1) : u < dayAt(1); }).length);
@@ -647,13 +687,14 @@ function stats() {
   $$('[data-tab]').forEach(e => e.onclick = () => { TAB = +e.dataset.tab; stats(); });
 }
 function settings() {
+  $$('dialog').forEach(d => d.close()); const show2 = h => { if (!PLAY) { show(h); return main; } const d = dialog(h); d.classList.add('sets'); d.addEventListener('close', () => { if (view() === 'options') go('home'); else if (view() === 'home' && !SES && !SC && !ST) home(); }); $('#sc', d).onclick = () => d.close(); return d; };
   const s = SET(), ls = [...new Set(BOOKS.map(b => b.lang))].filter(l => LANGS[l]?.tts);
-  show(`${head('Settings', PLAY && SYNC === 'local' ? '' : `<span class="pill">${{ ok: 'Synced', fail: 'Waiting to sync', local: 'This device only' }[SYNC]}</span>`)}<div class="card" style="padding:8px 24px"><label class="set">${PLAY ? 'New units a day' : 'Daily goal'}<select class="field" id="sg">${(PLAY ? [1, 2, 3, 4] : [10, 20, 30, 50]).map(n => `<option${(PLAY ? s.units || 2 : s.goal) === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>${PLAY ? `<label class="set">Words per lesson<select class="field" id="sl2">${[5, 10, 20, 30, 50].map(n => `<option${s.round === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}<label class="set">Speech speed<input type="range" id="sr" min=".5" max="1.2" step=".05" value="${s.rate}"></label><label class="set">Sounds<input type="checkbox" class="sw" id="sx"${s.sfx ? ' checked' : ''}></label></div>
+  const box = show2(`${head('Settings', PLAY ? `<button class="ic" id="sc" aria-label="Close">${IC.x}</button>` : `<span class="pill">${{ ok: 'Synced', fail: 'Waiting to sync', local: 'This device only' }[SYNC]}</span>`)}<div class="card" style="padding:8px 24px"><label class="set">${PLAY ? 'New units a day' : 'Daily goal'}<select class="field" id="sg">${(PLAY ? [1, 2, 3, 4] : [10, 20, 30, 50]).map(n => `<option${(PLAY ? s.units || 2 : s.goal) === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>${PLAY ? `<label class="set">Words per lesson<select class="field" id="sl2">${[5, 10, 20, 30, 50].map(n => `<option${s.round === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}<label class="set">Speech speed<input type="range" id="sr" min=".5" max="1.2" step=".05" value="${s.rate}"></label><label class="set">Sounds<input type="checkbox" class="sw" id="sx"${s.sfx ? ' checked' : ''}></label></div>
 <div class="card" style="padding:8px 24px;margin-top:16px">${ls.map(l => { const vs = vFor(l), c = s.voices[l]; return `<label class="set">${LANGS[l].n}<select class="field" data-v="${l}">${vs.length ? vs.map(v => `<option${v.name === c ? ' selected' : ''}>${esc(v.name)}</option>`).join('') : `<option>${voices.length ? 'No voice' : 'System default'}</option>`}</select></label>`; }).join('')}</div><p class="c" style="margin-top:8px"><button class="link" data-a="help">No sound?</button></p>${SITE ? `<div class="row" style="margin-top:8px">${fileBtn('', 'Open a file')}<button class="btn" data-a="backup">Save a backup</button></div>` : ''}${PLAY ? '<p class="c" style="margin-top:16px"><a class="link" href="things/credits.html">Photo credits</a></p>' : ''}`);
   if ($('#sl2')) $('#sl2').onchange = e => { setSet({ round: +e.target.value }); PS = null; };
   const sr = $('#sr'), fill = () => { const k = (sr.value - sr.min) / (sr.max - sr.min); sr.style.setProperty('--v', `calc(${k * 100}% + ${13 - k * 26}px)`); }; sr.oninput = fill; fill();
   $('#sg').onchange = e => setSet({ [PLAY ? 'units' : 'goal']: +e.target.value }); $('#sr').onchange = e => { setSet({ rate: +e.target.value }); const w = wordsOf(cur() || {})[0]; if (w) sayW(w); }; $('#sx').onchange = e => { setSet({ sfx: e.target.checked }); sfx(true); };
-  $$('select[data-v]', main).forEach(e => e.onchange = () => { setSet({ voices: { ...SET().voices, [e.dataset.v]: e.value } }); const w = WORDS.find(x => x.b.lang === e.dataset.v); if (w) sayW(w); });
+  $$('select[data-v]', box).forEach(e => e.onchange = () => { setSet({ voices: { ...SET().voices, [e.dataset.v]: e.value } }); const w = WORDS.find(x => x.b.lang === e.dataset.v); if (w) sayW(w); });
 }
 function help() { const d = dialog('<h3>No sound?</h3><ol><li>Turn off silent mode and raise the volume</li><li>On iPhone, go to Settings → Accessibility → Spoken Content → Voices and download a voice</li><li>Still nothing? Open this page in Safari or Chrome</li></ol><button class="btn p" style="width:100%;margin-top:24px">OK</button>'); $('button', d).onclick = () => d.close(); }
 
@@ -731,18 +772,18 @@ async function aiFill(list, redraw, lang = impLang()) {
 async function fillBook(btn) { const b = cur(); if (IMP.busy) return; btn.disabled = true; const ws = clone(b.words); const n = await aiFill(ws, () => { if (IMP.busy) btn.textContent = IMP.note; }, b.lang); if (n) { const now = BOOKS.find(x => x.id === b.id); if (now) putBook({ ...now, words: now.words.map(w => { const f = ws.find(x => x.id === w.id); return f ? { ...f, ...Object.fromEntries(Object.entries(w).filter(e => e[1])) } : w; }) }); } if (view() === 'book') book(); }
 
 /* ===== 路由與事件 ===== */
-const VIEWS = { course: path, stories, home, books, lang, book, stats, options: settings, import: importer };
+const VIEWS = { course: path, stories: books, due: () => PLAY ? due() : home(), cards: () => PLAY ? cards() : home(), home, books, lang, book, stats, options: () => { if (PLAY) home(); settings(); }, import: importer };
 const view = () => { const h = location.hash.slice(1); return Object.hasOwn(VIEWS, h) ? h : 'home'; };
 let FROM = '', LASTV = '', booted = false;
 /* 中途離開：答過的字照目前的表現記下來 */
 function leave() { const s = SES; if (s && s.kind === 'learn') { for (const k of s.tried) if (!s.fin.has(k) && BYID[k]) grade(BYID[k], s.missed.has(k) ? 1 : 3, { init: true }); if (s.tried.size) save(); } SES = SC = ST = null; }
 function route() { leave(); hush(); closeFb(); document.body.classList.remove('imm'); $$('dialog').forEach(d => d.close()); const v = view(); if (LASTV !== v) { FROM = LASTV; if (v === 'import' && !IMP.items && !IMP.text) { IMP.to = null; if (FROM === 'lang' && LG) IMP.lang = LG; } if (v === 'book') { BQ = ''; BP = 0; if (cur()) LG = langKey(cur()); } } LASTV = v; drawTabs(); VIEWS[v](); scrollTo(0, 0); }
 const go = v => { if (view() === v) route(); else location.hash = v; };
-function drawTabs() { const v = view(), on = { lang: 'books', book: 'books', import: 'books', stories: 'books' }[v] || v; $('.tabs').innerHTML = [['home', 'Today', IC.home], ...(PLAY ? [['course', 'Course', IC.course]] : []), ['books', 'Books', IC.book], ...(PLAY ? [] : [['stats', 'Stats', IC.chart]]), ['options', 'Settings', IC.gear]].map(([k, n, i]) => `<a href="#${k}" aria-label="${n}"${k === on ? ' class="on" aria-current="page"' : ''}>${i}</a>`).join(''); }
+function drawTabs() { const v = view(), on = { lang: 'books', book: 'books', import: 'books', stories: 'books', course: 'books', options: PLAY ? 'home' : 'options' }[v] || v, n = PLAY ? dueList().length : 0; $('.tabs').innerHTML = [['home', 'Today', IC.home], ...(PLAY ? [['due', n ? `Due, ${pl(n, 'word')}` : 'Due', IC.due + (n ? `<em class="num">${n > 99 ? '99+' : n}</em>` : '')], ['cards', 'Cards', IC.cards]] : []), ['books', 'Books', IC.book], ...(PLAY ? [] : [['stats', 'Stats', IC.chart], ['options', 'Settings', IC.gear]])].map(([k, n, i]) => `<a href="#${k}" aria-label="${n}"${k === on ? ' class="on" aria-current="page"' : ''}>${i}</a>`).join(''); }
 addEventListener('hashchange', route); addEventListener('pagehide', leave);
 const curW = () => SES?.cur?.w || (SC && SC.list[SC.i]);
 const ACT = {
-  go: e => go(e.dataset.v), lesson: e => lesson(+e.dataset.i), unit: e => unit(+e.dataset.i), extra: () => { plan(true); today(); }, tale: e => tale(e.dataset.id, !!e.dataset.h, e.dataset.u), listen: e => listen(e.dataset.u), boss: () => boss(), sec: e => { PS.i += +e.dataset.d; path(); }, backup, lang: e => { LG = e.dataset.l; go('lang'); }, quit: () => route(), learn: () => learn(), more: learnGo, peek: e => peek(BYID[e.dataset.w]), help, review: () => review(), early: () => review(true), test: () => dictTest(),
+  go: e => go(e.dataset.v), lesson: e => lesson(+e.dataset.i), unit: e => unit(+e.dataset.i), extra: () => { plan(true); today(); }, tale: e => tale(e.dataset.id, e.dataset.u), set: () => settings(), uopen: e => { UN = e.dataset.u; const b = BOOKS.find(b => units(b).some(u => u.id === UN)); if (b !== cur()) setSet({ cur: b.id }); go('book'); }, ulearn: () => { const b = cur(), u = units(b).find(u => u.id === UN), A = secs(b), a = A.findIndex(x => x.name === u?.name && !cpDone(b, x)); PS = { b: b.id, i: Math.max(0, a < 0 ? A.findIndex(x => x.name === u?.name) : a) }; go('course'); }, ucards: () => { CD = null; CU = UN; go('cards'); }, lg: e => { const b = BOOKS.find(b => langKey(b) === e.dataset.l); setSet({ cur: b.id }); UN = CU = ''; CD = null; books(); }, boss: () => boss(), sec: e => { PS.i += +e.dataset.d; path(); }, backup, lang: e => { LG = e.dataset.l; go('lang'); }, quit: () => route(), learn: () => learn(), more: learnGo, peek: e => peek(BYID[e.dataset.w]), help, review: () => review(), early: () => review(true), test: () => dictTest(),
   open: e => { setSet({ cur: e.dataset.b }); go('book'); }, bookset: bookSet, add: () => editWord(), fill: fillBook,
   say: () => curW() && sayW(curW()), slow: () => curW() && sayW(curW(), .55), sayw: e => sayW(BYID[e.dataset.w]), mute: () => { if ($('#fb').className) return; noAudio = true; hush(); item(); }
 };
@@ -751,6 +792,7 @@ document.addEventListener('submit', e => { e.preventDefault(); if (e.target.data
 document.addEventListener('keydown', e => {
   if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && !document.activeElement.disabled || $('dialog')) return;
   if (SC) { if (e.key === 'ArrowRight') $('#yes')?.click(); if (e.key === 'ArrowLeft') $('#no')?.click(); return; }
+  if (view() === 'cards' && /^[1-4]$/.test(e.key)) return $$('.gaps button')[+e.key - 1]?.click();
   if (ST && e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') $('.foot #nx')?.click();
   if (!SES) return; if (/^[1-4]$/.test(e.key) && !$('#fb').className && SES.cur.t !== 'match') $$('#ex .opt')[+e.key - 1]?.click();
   if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); ($('#fb #nx') || $('.foot #nx') || $('.foot #ck'))?.click(); }

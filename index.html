@@ -331,6 +331,32 @@ body.pm{--bg:#fde9d4;--sky:var(--bg);background:var(--bg);--mute:#663c33;
 .pm:not(.imm) main:has(.route){padding-bottom:calc(136px + env(safe-area-inset-bottom,0px))}
 /* 長句子要縮小或換行，不能超出螢幕 */
 .pm .intro>*{max-width:100%}.pm .intro .fit{width:100%}.pm .intro .mean{overflow-wrap:anywhere}
+/* 到期、單字卡、書架 */
+.pm .tl{width:100%;grid-template-columns:56px 1fr 32px;gap:16px;padding:14px 20px 14px 16px;text-align:left;background:none}.pm .tl>span{text-align:left;min-width:0}.tl .ck{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;color:var(--mute)}.tl .ck svg{width:20px;height:20px}.tl .ck.got{background:var(--blue);color:#ffffff}.tl .ck.got svg{width:16px;height:16px}
+.lgs{display:flex;justify-content:center;gap:8px;margin:0 0 20px}.lgs .pill{min-height:44px;padding:0 20px}.lgs [aria-pressed=true]{color:#ffffff;background:var(--blue)}.pm .top+.seg{margin:0 0 24px}
+.pm .tabs a{position:relative}.tabs em{position:absolute;top:6px;left:calc(50% + 6px);min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--blue);color:#ffffff;font:600 12px/20px Inter,sans-serif;text-align:center}
+.due{margin-bottom:28px}.due h2{display:flex;justify-content:center;align-items:baseline;gap:8px;margin:0 0 14px;font-size:17px;font-weight:600;letter-spacing:-.01em}.due h2 span{color:var(--mute);font-weight:500}.due>div{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.chip{min-height:44px;max-width:100%;padding:8px 20px;border-radius:22px;font-weight:500;background:var(--chic);box-shadow:var(--chic-s);overflow-wrap:anywhere}.chip.wait{background:none;box-shadow:inset 0 0 0 1.5px #e3b799;color:var(--mute)}
+.pm:not(.imm) main:has(.dock){padding-bottom:calc(212px + env(safe-area-inset-bottom,0px))}.dock{position:fixed;inset:auto 0 calc(112px + env(safe-area-inset-bottom,0px));z-index:3;padding:0 16px;pointer-events:none}.dock .btn{display:flex;width:100%;max-width:608px;margin:auto;pointer-events:auto}.dock .btn:disabled{opacity:1;background:#f0cfb4;color:var(--ink);box-shadow:none}
+.none{padding-top:12vh}.none .th.big{display:block;width:180px;height:180px;margin:0 auto 24px}.none+.btn,.sum+.btn{display:flex;width:100%;max-width:360px;margin:32px auto 0}
+.pm:not(.imm) main:has(.deck){height:100vh;height:100dvh;min-height:540px;display:flex;flex-direction:column;padding-bottom:calc(112px + env(safe-area-inset-bottom,0px));overflow-x:clip}main:has(.deck)>.in{flex:1;min-height:0;display:flex;flex-direction:column}
+.pm .top.cdt{display:grid;grid-template-columns:64px 1fr 64px;margin-bottom:20px}.pm .top.cdt::before{display:none}.cdt .ic:disabled{opacity:.35}.cdt>span{justify-self:end;white-space:nowrap;font-size:15px}.pm .pk{position:relative;justify-self:center;padding:0 8px 0 16px}.pk select{appearance:none;border:0;background:none;font:inherit;font-weight:600;color:inherit;min-height:44px;max-width:44vw;text-align:center;text-align-last:center;text-overflow:ellipsis}.pk svg{width:18px;height:18px;transform:rotate(90deg);pointer-events:none}
+.deck{position:relative;flex:1;min-height:0;display:grid}.fc{position:relative;display:grid;place-items:center;border-radius:44px;padding:32px 28px 84px;background:linear-gradient(160deg,#fffaf5,#fff1e4);box-shadow:var(--chic-s),0 24px 40px -24px rgb(98 39 26/.45);text-align:center;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab;min-height:0;min-width:0;overflow:hidden}
+.fc>div{width:100%;min-width:0;display:grid;justify-items:center;gap:10px}.fc [hidden]{display:none!important}.fc p{max-width:100%}.fc .fit{width:100%;font-size:52px;font-weight:600;line-height:1.12;letter-spacing:-.045em}.fc .bk .fit{font-size:34px}.fc small{color:var(--mute);font-size:15px}.fc .mean{font-size:22px;font-weight:600}.fc .ex{color:var(--mute);line-height:1.45}.fc .th.big{width:min(48vw,24vh,220px);height:min(48vw,24vh,220px);margin:0;pointer-events:none}
+.pm .deck .spk{position:absolute;left:50%;bottom:20px;margin-left:-26px;width:52px;height:52px}.fc .z{position:absolute;top:24px;left:50%;transform:translateX(-50%);padding:8px 20px;border-radius:22px;color:#ffffff;font-weight:600;opacity:0;white-space:nowrap}.fc .z.on{opacity:1}
+.fc .g0,.gaps .on[data-g="0"]{background:#b92c49}.fc .g1,.gaps .on[data-g="1"]{background:#cf3a08}.fc .g2,.gaps .on[data-g="2"]{background:#6b7a24}.fc .g3,.gaps .on[data-g="3"]{background:#4c6b22}
+.gaps{flex:none;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:20px 0 8px}.gaps button{min-height:52px;border-radius:26px;text-align:center;font-weight:600;font-size:15px;background:var(--chic);box-shadow:var(--chic-s)}.gaps .on{color:#ffffff}
+.sum{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:420px;margin:32px auto 0;padding:0;list-style:none;text-align:center;color:var(--mute);font-size:15px}.sum b{display:block;color:var(--ink);font-size:32px;line-height:1.2;letter-spacing:-.03em}
+.pm .sets{padding:20px}.pm .sets .top{margin-bottom:12px}.pm .sets .card{padding:0 8px!important;margin-top:0!important}
+@media(max-height:740px){.fc{padding:20px 20px 76px}.pm .deck .spk{bottom:14px}.gaps{margin:12px 0 0}.gaps button{min-height:46px}.pm:not(.imm) main:has(.deck){padding-bottom:88px}.pm .top.cdt{margin-bottom:12px}.dock{bottom:88px}}
+/* 首頁：不管多高都剛好一個畫面，列高自己分 */
+.pm:not(.imm) main:has(.route){height:100vh;height:100dvh;min-height:0;padding-bottom:calc(108px + env(safe-area-inset-bottom,0px))}.pm .top:has(+.sub){margin-bottom:0}.sub{text-align:center;color:var(--mute);margin-bottom:clamp(8px,2.4vh,24px);flex:none}
+.pm .week{margin-bottom:clamp(8px,2.6vh,28px)}.pm .week li{gap:6px}
+.pm .route{flex:1 1 0;min-height:0;max-height:calc(var(--c)*100px);gap:clamp(4px,1.2vh,14px);margin-bottom:clamp(8px,2vh,20px)}.pm .route li{flex:1 1 0;min-height:0}.pm .route button{min-height:0;padding:0 20px 0 26px}.pm .route .tx small{margin-top:2px}.pm .btn.go{flex:none}
+@media(max-height:740px){.pm:not(.imm) main:has(.route){padding-bottom:80px}.pm .route .tx b{font-size:16px;line-height:1.25}.pm .route .tx small{margin:0;font-size:13px;line-height:1.3}.pm .route .th{width:40px;height:40px}}
+@media(max-height:620px){.pm .week{display:none}}
+.pm .top.cdt>*{align-self:center;margin:0!important}.dock::before{content:"";position:absolute;inset:-28px 0 -140px;z-index:-1;background:linear-gradient(transparent,var(--bg) 36px)}
+@media(max-height:740px){.pm:not(.imm) main:has(.route){padding-bottom:90px}}
 </style>
 </head>
 <body>
