@@ -122,7 +122,7 @@ select.field{appearance:none;background:var(--thick) url("data:image/svg+xml,%3C
 .tabs{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;padding:4px;border-radius:var(--r);z-index:4}
 .tabs a{display:grid;place-items:center;width:72px;height:48px;border-radius:28px;color:var(--mute)}.tabs svg{width:24px;height:24px}.on svg .f{fill:currentColor}.on svg .h{stroke:#fcfaf6;fill:#fcfaf6}.tabs a.on{background:rgb(255 255 255/.7);color:var(--ink);box-shadow:var(--sh)}
 .dlg{border:0;border-radius:var(--r);padding:24px;width:min(560px,calc(100vw - 32px));max-height:88vh;overflow:auto;color:inherit;background:#faf6f1;box-shadow:var(--sh)}.dlg::backdrop{background:rgb(52 25 18/.4)}.dlg .card,.dlg .under{background:none;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;padding:0}.dlg .under{padding:16px 0 0;margin:0}.dlg ol{list-style:decimal;padding-left:24px;margin-top:16px}
-.toast{position:fixed;left:50%;top:16px;transform:translate(-50%,-90px);background:var(--ink);color:#ffffff;border-radius:var(--r);padding:16px 24px;z-index:20;transition:transform .25s;max-width:calc(100vw - 32px)}.toast.on{transform:translate(-50%,0)}
+.toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top,0px));transform:translate(-50%,-24px);opacity:0;visibility:hidden;pointer-events:none;background:var(--ink);color:#ffffff;border-radius:var(--r);padding:16px 24px;z-index:20;transition:transform .25s,opacity .25s,visibility .25s;max-width:calc(100vw - 32px)}.toast.on{transform:translate(-50%,0);opacity:1;visibility:visible}
 .in{animation:in .25s}
 @keyframes in{from{opacity:0;transform:translateY(8px)}}@keyframes up{from{transform:translateY(100%)}}
 @media(max-height:740px){main{padding-top:16px}.top{margin-bottom:16px}.hero{padding:16px 24px}.hero .big{margin:8px 0}h2{margin-top:16px}.bars p{min-height:32px}}
@@ -309,6 +309,22 @@ body.pm{--bg:#fde9d4;--sky:var(--bg);background:var(--bg);--mute:#663c33;
 .path .sh,.lk .th,.pics .th{animation:float 2.8s ease-in-out infinite alternate}.th.big{animation:pop .45s,float 3s ease-in-out infinite alternate}.fb .th.pop{animation:pop .5s,float 3s ease-in-out infinite alternate}
 :is(.node,.lk,.opt):nth-child(2n) .th{animation-duration:3.4s;animation-delay:-1.3s}:is(.node,.lk,.opt):nth-child(3n) .th{animation-duration:3.1s;animation-delay:-2.2s}:is(.node,.lk,.opt):nth-child(5n) .th{animation-duration:3.7s;animation-delay:-.7s}
 @media(max-height:740px){.th.big{width:96px;height:96px;margin-bottom:8px}.pm .pics .opt{height:104px}.pm .pics .th{width:76px;height:76px}.pm .lk{min-height:76px}.won .gem{margin:72px 0;height:150px}.pile .th{scale:.8}}
+/* 不會的時候按這裡：安靜的文字鍵，離下緣遠一點 */
+.pm .foot .btn.idk:not(.p){background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;color:#7b3a2c;font-weight:500}.pm .foot .btn.idk::before,.pm .foot .btn.idk::after{display:none}.pm .foot .btn.idk:active{color:var(--ink);transform:scale(.97)}
+.pm .foot:not(.flow):has(>div>.idk:only-child){padding-bottom:calc(44px + env(safe-area-inset-bottom,0px))}
+.pm.imm main{padding-bottom:calc(132px + env(safe-area-inset-bottom,0px))}
+/* 第一次見到：圖、字、意思一起 */
+.pm .intro{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:32px 24px}.pm .intro .th.big{width:min(56vw,30vh,240px);height:min(56vw,30vh,240px);margin:0}.pm .intro .mean{font-size:24px;font-weight:600}
+/* 過關 */
+.pm .won{position:relative;z-index:2;min-height:calc(100dvh - 220px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:0}
+.pm .won .cheer{font-size:clamp(40px,12.5vw,64px);line-height:1.1;letter-spacing:-.045em;color:#c22f02;white-space:nowrap;margin:0}.cheer span{display:inline-block;animation:hop .7s cubic-bezier(.2,1.6,.4,1) backwards}
+.won .ttl{font-size:20px;font-weight:600;margin:8px 0 12px}.won .xp{display:flex;align-items:baseline;justify-content:center;gap:8px;line-height:1;animation:pop .6s .25s backwards}.won .xp b{font-size:96px;letter-spacing:-.055em;font-weight:600}.won .xp span{font-size:24px;font-weight:600}.won .facts{margin-top:20px}
+.party{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:1}.party .fly{position:absolute;animation:rise 1s cubic-bezier(.2,1.25,.4,1) var(--in) backwards}.party .fly .th{width:100%;height:100%;animation:drift var(--t) ease-in-out infinite alternate}
+.party i{position:absolute;top:-24px;animation:fall 4s linear infinite}
+@keyframes hop{from{opacity:0;transform:translateY(40px) scale(.4) rotate(-12deg)}}@keyframes rise{from{opacity:0;transform:translateY(70vh) scale(.3) rotate(50deg)}}@keyframes drift{from{transform:translate(0,0) rotate(calc(var(--rot)*-1))}to{transform:translate(var(--dx),var(--dy)) rotate(var(--rot))}}@keyframes fall{to{transform:translate(var(--sw),110vh) rotate(var(--rot))}}
+@media(max-height:740px){.won .xp b{font-size:76px}.party .fly{scale:.82}.pm .intro{padding:20px;gap:8px}}
+@media(prefers-reduced-motion:reduce){.cheer span,.won .xp,.party .fly,.party .fly .th{animation:none}}
+@media(max-height:740px){.pm .foot:not(.flow):has(>div>.idk:only-child){position:static;padding:4px 0 0}.pm.imm main:has(.foot .idk:only-child){padding-bottom:12px}.pm .pics .opt{height:92px}.pm .pics .th{width:64px;height:64px}.pm .pics.named .opt{height:104px}}
 </style>
 </head>
 <body>

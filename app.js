@@ -210,7 +210,10 @@ addEventListener('resize', fit); document.fonts?.ready.then(fit);
 /* ===== 立體物：THINGS 是「物件: 中文意思」，用意思找，所以哪一種語言都對得上 ===== */
 const TH = {}; if (PLAY && window.THINGS) for (const k in THINGS) THINGS[k].split(' ').forEach(m => TH[m] ??= k);
 const LIT = new Set(Object.keys(TH)); if (PLAY && window.HINTS) for (const k in HINTS) HINTS[k].split(' ').forEach(m => TH[m] ??= k); // 聯想的物件只幫忙記，不出看圖題
-const thingOf = w => { if (w._th === undefined) { w._th = ''; for (const m of [w.m, w.m.replace(/（[^）]*）|\([^)]*\)/g, '')].flatMap(x => x.split(/[／/、，,;；]/))) if (TH[m.trim()] && !(m.trim() === '花' && /^v/.test(w.p || ''))) { w._th = TH[m.trim()]; w._lit = LIT.has(m.trim()); break; } } return w._th; };
+const hid = t => { let h = 2166136261; for (const c of t.trim().toLowerCase()) h = Math.imul(h ^ c.codePointAt(0), 16777619) >>> 0; return h.toString(36); }; // 有些字指定了自己的圖
+const thingOf = w => { if (w._th === undefined) { w._th = ''; w._lit = false; const own = PLAY && window.OWN && OWN[hid(form(w))] || '';
+  for (const m of [w.m, w.m.replace(/（[^）]*）|\([^)]*\)/g, '')].flatMap(x => x.split(/[／/、，,;；]/))) if (TH[m.trim()] && !(m.trim() === '花' && /^v/.test(w.p || ''))) { w._th = TH[m.trim()]; w._lit = LIT.has(m.trim()); break; }
+  if (own && !w._lit) w._th = own; } return w._th; };
 const img = (n, cls = '') => `<img class="th ${cls}" src="things/${n}.webp" alt="" draggable="false" onerror="this.remove()">`;
 const thing = (w, cls) => thingOf(w) ? img(thingOf(w), cls) : '';
 const SHAPES = ['pearl', 'ring', 'tangle', 'berry', 'spot', 'pins', 'gem', 'burr', 'pill'], shapeOf = n => 'x-' + SHAPES[n % SHAPES.length];
@@ -232,7 +235,7 @@ function others(w, n, f) { const has = new Set([norm(f(w))]), out = [], same = W
 function choose(el, opts, ws, right, cls, done) {
   const box = document.createElement('div'); box.className = 'opts'; box.innerHTML = opts.map(o => `<button class="opt ${cls}">${esc(o)}</button>`).join(''); el.append(box);
   const bs = $$('.opt', box), end = i => { if (box.dataset.d) return; box.dataset.d = 1; bs.forEach((b, j) => { b.disabled = true; b.classList.add(j === right ? 'ok' : j === i ? 'no' : 'dim'); }); done(i === right, i >= 0 && i !== right ? { chose: ws[i] } : {}); };
-  bs.forEach((b, i) => b.onclick = () => end(i)); foot(`<button class="btn" id="idk">Don’t know</button>`); $('#idk').onclick = () => end(-1);
+  bs.forEach((b, i) => b.onclick = () => end(i)); foot(`<button class="btn idk" id="idk">Don’t know</button>`); $('#idk').onclick = () => end(-1);
 }
 const foot = h => { $('.foot')?.remove(); if (h) { const f = document.createElement('div'); f.className = 'foot'; f.innerHTML = `<div>${h}</div>`; main.append(f); } };
 const bigPlay = w => `<button class="play spk" data-a="say" aria-label="Play">${IC.spk}</button><p class="c"><button class="link" data-a="slow">Slower</button><button class="link" data-a="mute">Can’t listen now</button></p>`;
@@ -242,7 +245,7 @@ function typing(w, el, done) {
   const t = $('#ty'); let hint = 0; t.focus({ preventScroll: true });
   $$('[data-k]', el).forEach(b => b.onclick = () => { t.setRangeText(b.dataset.k, t.selectionStart, t.selectionEnd, 'end'); t.focus(); });
   const end = v => { if (t.disabled) return; const r = check(w, v); t.disabled = true; t.classList.add(r.ok ? 'ok' : 'no'); done(r.ok, { r, hint, typed: !!v.trim() }); };
-  foot(`<button class="btn" id="idk">Don’t know</button><button class="btn p" id="ck">Check</button>`); $('.foot').classList.add('flow');
+  foot(`<button class="btn idk" id="idk">Don’t know</button><button class="btn p" id="ck">Check</button>`); $('.foot').classList.add('flow');
   $('#hb').onclick = () => { hint++; const f = form(w), a = (f.match(L(w.b).art || /^$/) || [''])[0], n = [...f.slice(a.length)]; $('#hb').textContent = `${a}${n.slice(0, Math.min(hint, n.length - 1)).join('')}… ${n.filter(c => c.trim()).length} letters`; t.focus(); }; $('#idk').onclick = () => end('');
   const go = () => t.value.trim() ? end(t.value) : t.focus(); $('#ck').onclick = go; $('form', el).onsubmit = e => { e.preventDefault(); go(); };
 }
@@ -258,7 +261,7 @@ const EX = {
   tiles(w, el, done) {
     const long = PLAY && form(w).split(/\s+/).length > 2, cs = long ? form(w).split(/\s+/) : chunks(form(w)), T = shuffle([...cs, ...(long ? extra(cs, w) : decoys(cs, w))]), pk = []; let over = false; SES.cur.ans = cs;
     el.innerHTML = `<p class="q">Build the word</p><div class="card">${thing(w, 'big')}<p class="big3">${esc(w.m)}</p></div><div class="slot" id="sl"></div><div class="pool" id="po">${T.map((t, i) => `<button class="tile" data-i="${i}">${esc(t)}</button>`).join('')}</div>`;
-    foot('<button class="btn" id="idk">Don’t know</button><button class="btn p" id="ck" disabled>Check</button>');
+    foot('<button class="btn idk" id="idk">Don’t know</button><button class="btn p" id="ck" disabled>Check</button>');
     const draw = () => { $('#sl').innerHTML = pk.map((i, n) => `<button class="tile" data-n="${n}">${esc(T[i])}</button>`).join(''); $$('#po .tile').forEach((b, i) => { b.classList.toggle('used', pk.includes(i)); b.disabled = pk.includes(i); }); $('#ck').disabled = !pk.length; $$('#sl .tile').forEach(b => b.onclick = () => { if (!over) { pk.splice(+b.dataset.n, 1); draw(); } }); };
     $$('#po .tile').forEach((b, i) => b.onclick = () => { if (!over) { pk.push(i); draw(); } });
     const end = v => { if (over) return; over = true; const r = check(w, v, true); if (r.ops) delete r.ops; $('#sl').classList.add(r.ok ? 'ok' : 'no'); done(r.ok, { r }); }; $('#ck').onclick = () => end(pk.map(i => T[i]).join('')); $('#idk').onclick = () => end('');
@@ -283,7 +286,11 @@ const EX = {
   },
   /* 第一次見面就是一題：有圖的看圖選，沒圖的可以先偷看意思 */
   meet(w, el, done) {
-    const pics = thingOf(w) && w._lit ? picks(w) : []; if (pics.length > 2) {
+    const pics = thingOf(w) && w._lit ? picks(w) : []; if (thingOf(w) && !(pics.length > 2)) { // 聯想的圖：先看圖、看字、看意思，再考一次
+      el.innerHTML = `<p class="q"><span class="pill nw">New word</span></p><div class="card intro">${thing(w, 'big')}<div class="h"><span></span>${spk(w.b)}</div><p class="t fit">${esc(form(w))}</p><p class="mean">${esc(w.m)}</p></div>`; setTimeout(() => sayW(w), 250); foot('<button class="btn p" id="nx">Continue</button>');
+      return $('#nx').onclick = () => { foot(''); const o = shuffle([w, ...others(w, 2, x => x.m)]); el.innerHTML = `<p class="q">What does it mean?</p>${wordHTML(w, false)}`; choose(el, o.map(x => x.m), o, o.indexOf(w), '', done); };
+    }
+    if (pics.length > 2) {
       const o = shuffle([w, ...pics]); el.innerHTML = `<p class="q"><span class="pill nw">New word</span></p><div class="card"><p class="big3">${esc(w.m)}</p></div>`; choose(el, o.map(form), o, o.indexOf(w), 'pc', done);
       $$('.opt', el).forEach((b, i) => { b.innerHTML = `${img(thingOf(o[i]))}<span>${esc(form(o[i]))}</span>`; }); return $('.opts', el).classList.add('two', 'pics', 'named');
     }
@@ -553,14 +560,26 @@ function burst(x, y, n, far = 1) {
 }
 function fanfare() { if (!SET().sfx) return; [0, 4, 7, 12].forEach((k, i) => setTimeout(() => tone(523 * 2 ** (k / 12), i === 3 ? .5 : .18), i * 110)); }
 function tone(f, len) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(.14, t); g.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + len); } catch (e) {} }
-function win(s, title, big, btns) {
-  closeFb(); foot(''); const acc = s.n ? Math.round(s.right / s.n * 100) : 100, sec = Math.max(1, Math.round((Date.now() - (s.t0 || Date.now())) / 1000)), xp = s.xp || 0;
-  main.innerHTML = `<div class="end won"><h1>${title}</h1><div class="pile" aria-hidden="true">${pile(s, big).map((n, i) => img(n, 'p' + i)).join('')}</div><div class="gem node ${big ? 'c5' : 'c' + (POP >= 0 ? POP : 3)}"><p><b class="num" id="xp">0</b> XP</p>${big ? CROWN : ''}</div><p class="facts"><span><b class="num">${acc}%</b> right</span><span><b class="num">${s.best || 0}</b> in a row</span><span><b class="num">${streak()}</b> ${streak() === 1 ? 'day' : 'days'}</span></p></div>`;
-  foot(btns || `<button class="btn p" data-a="go" data-v="${view()}" id="nx">Continue</button>`); fanfare(); burst(innerWidth / 2, innerHeight * .28, big ? 60 : 36, big ? 2 : 1.500);
-  const el = $('#xp'), t0 = performance.now(), tick = t => { const k = Math.min(1, (t - t0) / 700); el.textContent = Math.round(xp * (1 - (1 - k) ** 3)); if (k < 1 && el.isConnected) requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+/* 過關：物件從下面湧上來再到處飄，彩帶一直落，XP 直接大字 */
+function party(names, big) {
+  const h = document.createElement('div'); h.className = 'party'; h.setAttribute('aria-hidden', 'true'); const still = calm(), H = innerHeight;
+  // 固定的位置：上下兩區，中間留給文字
+  const at = [[-3, 5, 118], [33, 1, 92], [70, 4, 118], [22, 16, 78], [58, 17, 78], [-5, 61, 112], [25, 72, 96], [54, 67, 104], [78, 60, 110], [-5, 21, 70], [1, 40, 62], [84, 39, 64]].slice(0, H < 740 ? 9 : 12);
+  h.innerHTML = names.slice(0, at.length).map((n, i) => `<span class="fly" style="left:${at[i][0]}%;top:${at[i][1]}%;width:${at[i][2]}px;height:${at[i][2]}px;--in:${i * 70}ms;--dx:${(i % 2 ? -1 : 1) * (10 + i * 3 % 14)}px;--dy:${-14 - i * 5 % 16}px;--rot:${(i % 2 ? -1 : 1) * (6 + i % 4 * 3)}deg;--t:${3 + i % 4 * .6}s">${img(n)}</span>`).join('');
+  if (!still) { const C = ['#e53701', '#fec69d', '#ffffff', '#831100', '#7d8f3a', '#f2a7b5']; for (let i = 0; i < (big ? 70 : 46); i++) { const z = 7 + Math.random() * 9; h.insertAdjacentHTML('beforeend', `<i style="left:${Math.random() * 100}%;width:${z}px;height:${i % 3 ? z * 1.7 : z}px;background:${C[i % 6]};border-radius:${i % 3 ? 2 : 50}${i % 3 ? 'px' : '%'};--sw:${Math.random() * 120 - 60}px;--rot:${Math.random() * 1000 - 500}deg;animation-duration:${3 + Math.random() * 3}s;animation-delay:${-.2 + Math.random() * 3}s"></i>`); } }
+  return h;
 }
-/* 過關畫面旁邊散落的東西：先放這一關學到的物件，不夠再補造型 */
-const pile = (s, big) => [...new Set([big ? 'x-star' : shapeOf(Math.max(0, POP) + (PS ? PS.i * SEC : 0)), ...shuffle(s.q.map(x => x.w && thingOf(x.w)).filter(Boolean)), 'x-gem', 'x-pins', 'x-berry', 'x-ring', 'x-spot', 'x-pill'])].slice(0, 6);
+const CHEER = ['Complimenti!', 'Fantastico!', 'Ottimo!', 'Evviva!', 'Perfetto!'];
+function win(s, title, big, btns) {
+  closeFb(); foot(''); const acc = s.n ? Math.round(s.right / s.n * 100) : 100, xp = s.xp || 0, cheer = cur() && cur().lang !== 'it' ? 'Well done!' : big ? CHEER[0] : CHEER[Math.floor(Math.random() * CHEER.length)];
+  main.innerHTML = `<div class="end won"><h1 class="cheer">${[...cheer].map((c, i) => `<span style="animation-delay:${200 + i * 45}ms">${c}</span>`).join('')}</h1><p class="ttl">${title}</p><p class="xp"><b class="num" id="xp">0</b><span>XP</span></p><p class="facts"><span><b class="num">${acc}%</b> right</span><span><b class="num">${s.best || 0}</b> in a row</span><span><b class="num">${streak()}</b> ${streak() === 1 ? 'day' : 'days'}</span></p></div>`;
+  $('h1', main).setAttribute('aria-label', cheer); main.prepend(party(pile(s, big), big));
+  foot(btns || `<button class="btn p" data-a="go" data-v="${view()}" id="nx">Continue</button>`); fanfare(); const w = innerWidth, y = innerHeight;
+  burst(w / 2, y * .42, big ? 60 : 40, 2); setTimeout(() => $('.won') && burst(w * .16, y * .3, 26, 1.3), 450); setTimeout(() => $('.won') && burst(w * .84, y * .34, 26, 1.3), 800); if (big) setTimeout(() => $('.won') && burst(w / 2, y * .6, 50, 2), 1200);
+  const el = $('#xp'), t0 = performance.now(), tick = t => { const k = Math.min(1, (t - t0) / 900); el.textContent = Math.round(xp * (1 - (1 - k) ** 3)); if (k < 1 && el.isConnected) requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+}
+const pile = (s, big) => { const L = shuffle([...new Set(s.q.flatMap(x => x.w ? [x.w] : x.grp || []).map(thingOf).filter(Boolean))]), P = shuffle(['trophy', 'balloon', 'gift', 'cocktail', 'cake', 'crown', 'star', 'drum', 'icecream', 'pizza', 'scooter', 'moka']); return [...new Set([P[0], ...L.slice(0, 7), ...P, ...L])]; };
 function lose(s) { sfx(false); main.innerHTML = `<div class="end won"><div class="hs lost">${`<i>${HEART}</i>`.repeat(3)}</div><h1>Out of hearts</h1><p class="m" style="margin-top:8px">${s.right} of ${s.q.length} right</p></div>`; foot(`<button class="btn" data-a="go" data-v="${view()}">Later</button><button class="btn p" data-a="boss">Try again</button>`); }
 
 /* ===== 頁面 ===== */
@@ -724,5 +743,5 @@ document.addEventListener('keydown', e => {
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ imp: { to: IMP.to, name: IMP.name, lang: IMP.lang, mode: IMP.mode, text: IMP.text, items: IMP.items } }));
 const boot = d => { if (d?.imp) Object.assign(IMP, d.imp); route(); connect().finally(() => { booted = true; if (SYNC === 'local' && !COL) setTimeout(() => { if (!SES && !SC && !ST && view() === 'home') home(); }, 4000); }); connectAI(); };
 hot?.ready ? hot.ready(boot) : boot(hot?.data);
-if (location.protocol === 'file:') window.__t = { fsrs, check, chunks, parseText, classify, mergeDoc, get S() { return S; }, get SES() { return SES; }, get BYID() { return BYID; }, form, cur, get WORDS() { return WORDS; }, form, buildLearn, stepOf, vary, holeOf, units: PLAY && units, secs: PLAY && secs, LV, get ST() { return ST; } };
+if (location.protocol === 'file:') window.__t = { fsrs, check, chunks, parseText, classify, mergeDoc, get S() { return S; }, get SES() { return SES; }, get BYID() { return BYID; }, form, cur, get WORDS() { return WORDS; }, form, buildLearn, stepOf, vary, holeOf, units: PLAY && units, secs: PLAY && secs, LV, thingOf, get ST() { return ST; } };
 }
