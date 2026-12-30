@@ -207,6 +207,16 @@ function check(w, raw, loose) {
 }
 const diffHTML = o => `<div class="diff"><span>Correct</span><p>${o.filter(x => x.t !== '+').map(x => x.t === '=' ? esc(x.e) : `<b>${esc(x.e)}</b>`).join('')}</p><span>You wrote</span><p>${o.filter(x => x.t !== '-').map(x => x.t === '=' ? esc(x.a) : `<b class="x">${esc(x.a)}</b>`).join('')}</p></div>`;
 
+/* 句子答錯：一個字一個字拆開看意思，點了會唸。先查小字典（固定搭配當一塊），沒有再查單字本裡的單字 */
+const tokens = t => t.replace(/’/g, "'").match(/[\p{L}\d]+'?/gu) || [];
+function glossOf(t, lang) {
+  const T = tokens(t), G = lang === 'it' && window.GLOSS || {}, out = []; if (T.length < 2 || /[\u3040-\u30ff\u3400-\u9fff]/.test(t)) return [];
+  const own = k => { const w = WORDS.find(w => w.b.lang === lang && norm(form(w)) === norm(k)); return w ? w.m.replace(/（[^）]*）?/g, '').split(/[／、]/).slice(0, 2).join('、') : ''; }, join = a => a.reduce((s, x) => s + (s && !s.endsWith("'") ? ' ' : '') + x, '');
+  for (let i = 0; i < T.length;) { let n = Math.min(3, T.length - i), k; for (; n > 0; n--) { k = join(T.slice(i, i + n)); if (n === 1 || n < T.length && G[k.toLowerCase()]) break; } out.push([k, G[k.toLowerCase()] || own(k) || (/^\d+$/.test(k) ? '數字' : '')]); i += n; }
+  return out.some(x => x[1]) ? out : [];
+}
+const glossHTML = (t, lang) => { const g = glossOf(t, lang); return g.length ? `<div class="gls" aria-label="Word by word">${g.map(([k, m]) => `<button type="button" data-a="sayt" data-l="${esc(lang)}" data-t="${esc(k)}"><b lang="${esc(lang)}">${esc(k)}</b><small>${esc(m) || '–'}</small></button>`).join('')}</div>` : ''; };
+
 /* ===== 例句 ===== */
 function gapOf(w) { /* 回傳 [前, 填空, 後]；沒標 [ ] 就自己找單字 */
   if (!w.x) return null; let m = w.x.match(/^([^[]*)\[([^\]]+)\](.*)$/s); if (m) return [m[1], m[2], m[3]];
@@ -376,7 +386,7 @@ function after(it, ok, o) {
     save(); next();
   };
   if (PLAY) react(ok); foot(''); const f = $('#fb'); f.className = 'fb ' + (ok ? 'ok' : 'no'); f.setAttribute('role', 'status');
-  f.innerHTML = `<div>${thing(w, 'pop')}<b class="hd"><i>${ok ? IC.ok : IC.x}</i>${ok ? (o.r?.soft ? 'Right, but check the accent' : PLAY && s.combo > 1 ? `${s.combo + 1} in a row` : ['Correct', 'Nice', 'Well done'][Math.random() * 3 | 0]) : 'Correct answer'}</b><p class="a"><b>${esc(form(w))}</b>　${esc(w.m)}</p>${o.chose ? `<p style="margin-top:8px">You picked　${esc(form(o.chose))}　${esc(o.chose.m)}</p>` : ''}${!ok && o.r?.ops ? diffHTML(o.r.ops) : ''}${!ok ? (o.r?.cats || []).map(c => `<span class="pill">${CATS[c]}</span>`).join('') : ''}${!ok && it.t !== 'gap' ? exHTML(w) : ''}${!ok ? askHTML() : ''}<div class="row">${!ok && o.typed ? '<button class="btn" id="fine">I was right</button>' : ''}<button class="btn p" id="nx">Continue</button></div></div>`;
+  f.innerHTML = `<div>${thing(w, 'pop')}<b class="hd"><i>${ok ? IC.ok : IC.x}</i>${ok ? (o.r?.soft ? 'Right, but check the accent' : PLAY && s.combo > 1 ? `${s.combo + 1} in a row` : ['Correct', 'Nice', 'Well done'][Math.random() * 3 | 0]) : 'Correct answer'}</b><p class="a"><b>${esc(form(w))}</b>　${esc(w.m)}</p>${!ok ? glossHTML(form(w), w.b.lang) : ''}${o.chose ? `<p style="margin-top:8px">You picked　${esc(form(o.chose))}　${esc(o.chose.m)}</p>` : ''}${!ok && o.r?.ops ? diffHTML(o.r.ops) : ''}${!ok ? (o.r?.cats || []).map(c => `<span class="pill">${CATS[c]}</span>`).join('') : ''}${!ok && it.t !== 'gap' ? exHTML(w) : ''}${!ok ? askHTML() : ''}<div class="row">${!ok && o.typed ? '<button class="btn" id="fine">I was right</button>' : ''}<button class="btn p" id="nx">Continue</button></div></div>`;
   $('#nx').onclick = () => settle(ok); if ($('#fine')) $('#fine').onclick = () => settle(true); setTimeout(() => $('#nx')?.focus({ preventScroll: true }), 60);
 }
 /* 答錯的排到最後再考，考到對為止；第二次還錯就換簡單一點的 */
@@ -532,7 +542,7 @@ function tell() {
   $$('.opt', e).forEach((b, i) => b.onclick = () => {
     if (o[i] !== it.o[0]) { first = false; t.combo = 0; b.classList.add('no'); b.disabled = true; sfx(false); e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake'); return; }
     e.dataset.d = 1; $$('.opt', e).forEach(x => { x.disabled = true; if (x !== b) x.classList.add('dim'); }); b.classList.add('ok'); point(first, b); $$('.hid').forEach(x => x.classList.remove('hid'));
-    if (line) { const k = $('.blank', line); k.textContent = it.o[0]; k.classList.add('f'); speak(it.g, it.o[0]); } cont(tell);
+    if (line) { const k = $('.blank', line); k.textContent = it.o[0]; k.classList.add('f'); speak(it.g, it.o[0]); const h = first ? '' : glossHTML(it.g[1].replace('___', it.o[0]), t.x.lang); if (h) add(h); } cont(tell);
   });
 }
 function point(first, b) { const t = ST; t.n++; if (first) { t.right++; t.combo++; t.best = Math.max(t.best, t.combo); } const x = first ? 10 : 5; t.xp += x; log('xp', x); $('.cb').textContent = `${t.xp} XP`; sfx(true); const r = b.getBoundingClientRect(); if (first) burst(r.left + r.width / 2, r.top + r.height / 2, 12); }
@@ -854,7 +864,7 @@ const curW = () => SES?.cur?.w || (SC && SC.list[SC.i]);
 const ACT = {
   go: e => go(e.dataset.v), lesson: e => lesson(+e.dataset.i), unit: e => unit(e.dataset.i), extra: () => { plan(true); today(); }, tale: e => tale(e.dataset.id, e.dataset.u), set: () => settings(), uopen: e => { UN = e.dataset.u; const b = BOOKS.find(b => units(b).some(u => u.id === UN)); if (b !== cur()) setSet({ cur: b.id }); go('book'); }, ulearn: () => { const b = cur(), u = units(b).find(u => u.id === UN), A = secs(b), a = A.findIndex(x => x.name === u?.name && !cpDone(b, x)); PS = { b: b.id, i: Math.max(0, a < 0 ? A.findIndex(x => x.name === u?.name) : a) }; go('course'); }, ucards: () => { CD = null; CU = UN; go('cards'); }, lg: e => { const b = BOOKS.find(b => langKey(b) === e.dataset.l); setSet({ cur: b.id }); UN = CU = ''; CD = null; books(); }, boss: () => boss(), sec: e => { PS.i += +e.dataset.d; path(); }, backup, lang: e => { LG = e.dataset.l; go('lang'); }, quit: () => route(), learn: () => learn(), more: learnGo, peek: e => peek(BYID[e.dataset.w]), help, review: () => review(), early: () => review(true), test: () => dictTest(),
   open: e => { setSet({ cur: e.dataset.b }); go('book'); }, bookset: bookSet, add: () => editWord(), fill: fillBook,
-  say: () => curW() && sayW(curW()), slow: () => curW() && sayW(curW(), .55), sayw: e => sayW(BYID[e.dataset.w]), mute: () => { if ($('#fb').className) return; noAudio = true; hush(); item(); }
+  say: () => curW() && sayW(curW()), slow: () => curW() && sayW(curW(), .55), sayw: e => sayW(BYID[e.dataset.w]), sayt: e => say(e.dataset.t, { lang: e.dataset.l }), mute: () => { if ($('#fb').className) return; noAudio = true; hush(); item(); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && ACT[b.dataset.a]) ACT[b.dataset.a](b); });
 document.addEventListener('submit', e => { e.preventDefault(); if (e.target.dataset.f === 'ask' && curW()) ask(curW()); });
@@ -870,5 +880,5 @@ document.addEventListener('keydown', e => {
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ imp: { to: IMP.to, name: IMP.name, lang: IMP.lang, mode: IMP.mode, text: IMP.text, items: IMP.items } }));
 const boot = d => { if (d?.imp) Object.assign(IMP, d.imp); route(); connect().finally(() => { booted = true; if (SYNC === 'local' && !COL) setTimeout(() => { if (idle() && view() === 'home') home(); }, 4000); }); connectAI(); };
 hot?.ready ? hot.ready(boot) : boot(hot?.data);
-if (location.protocol === 'file:') window.__t = { fsrs, check, chunks, parseText, classify, mergeDoc, get S() { return S; }, get SES() { return SES; }, get BYID() { return BYID; }, form, cur, get WORDS() { return WORDS; }, form, buildLearn, stepOf, vary, units: PLAY && units, secs: PLAY && secs, LV, thingOf, fit, SET, dialog, grade, allUnits, start, holeOf, get ST() { return ST; } };
+if (location.protocol === 'file:') window.__t = { fsrs, check, chunks, parseText, classify, mergeDoc, get S() { return S; }, get SES() { return SES; }, get BYID() { return BYID; }, form, cur, get WORDS() { return WORDS; }, form, buildLearn, stepOf, vary, units: PLAY && units, secs: PLAY && secs, LV, thingOf, fit, SET, dialog, grade, allUnits, start, holeOf, glossOf, tale, get ST() { return ST; } };
 }
